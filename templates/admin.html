@@ -263,14 +263,27 @@
                 </div>
 
                 <div id="admin-shop-inv-section">
-                    <div style="margin-bottom: 16px;">
-                        <label style="font-weight: 600; margin-right: 8px;">Select Shop:</label>
-                        <select id="shop-selector" onchange="showInventory(this.value)"
-                            style="padding: 6px; border-radius: 4px; border: 1px solid #CBD5E0;">
-                            {% for sk in shopkeepers %}
-                            <option value="{{ sk.id }}">{{ sk.username }}</option>
-                            {% endfor %}
-                        </select>
+                    <div style="margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <label style="font-weight: 600;">Select Shop:</label>
+                            <select id="shop-selector" onchange="showInventory(this.value)"
+                                style="padding: 6px 10px; border-radius: 4px; border: 1px solid #CBD5E0; font-size: 14px; background: white;">
+                                {% for sk in shopkeepers %}
+                                <option value="{{ sk.id }}">{{ sk.username }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div style="position: relative; display: flex; align-items: center; min-width: 220px; max-width: 320px; width: 100%;">
+                            <span style="position: absolute; left: 10px; color: #A0AEC0; font-size: 13px; pointer-events: none;">🔍</span>
+                            <input type="text" id="inventory-search-input" placeholder="Search products..."
+                                oninput="filterInventory(this.value)"
+                                style="width: 100%; padding: 6px 28px 6px 30px; border-radius: 6px; border: 1px solid #CBD5E0; font-size: 13px; outline: none; transition: border-color 0.2s;"
+                                onfocus="this.style.borderColor='var(--primary)'"
+                                onblur="this.style.borderColor='#CBD5E0'">
+                            <button type="button" id="inventory-search-clear-btn" onclick="clearInventorySearch()"
+                                style="position: absolute; right: 6px; background: none; border: none; font-size: 13px; color: #A0AEC0; cursor: pointer; display: none; padding: 2px 4px; line-height: 1;"
+                                title="Clear search">✕</button>
+                        </div>
                     </div>
 
                     <div style="overflow-x: auto;">
@@ -728,7 +741,7 @@
         </div>
     </div>
 
-    <script src="/static/js/admin_v2.js?v=6"></script>
+    <script src="/static/js/admin_v2.js?v=7"></script>
 </body>
 
 </html>

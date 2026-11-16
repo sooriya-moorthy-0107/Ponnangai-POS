@@ -385,6 +385,63 @@ function escapeHTML(str) {
             if (selector && selector.value !== String(shopId)) {
                 selector.value = String(shopId);
             }
+
+            const searchInput = document.getElementById('inventory-search-input');
+            if (searchInput && searchInput.value) {
+                filterInventory(searchInput.value);
+            }
+        }
+
+        function filterInventory(query) {
+            const q = (query || '').toLowerCase().trim();
+            const clearBtn = document.getElementById('inventory-search-clear-btn');
+            if (clearBtn) {
+                clearBtn.style.display = q ? 'inline-block' : 'none';
+            }
+
+            document.querySelectorAll('.inventory-table-container').forEach(container => {
+                const rows = container.querySelectorAll('tbody tr:not(.inventory-no-results-row)');
+                let visibleCount = 0;
+                let totalItems = 0;
+
+                rows.forEach(row => {
+                    const nameCell = row.querySelector('.product-name-cell');
+                    if (!nameCell) return;
+                    totalItems++;
+                    const name = (nameCell.textContent || '').toLowerCase();
+                    if (!q || name.includes(q)) {
+                        row.style.display = '';
+                        visibleCount++;
+                    } else {
+                        row.style.display = 'none';
+                    }
+                });
+
+                let noResultsRow = container.querySelector('.inventory-no-results-row');
+                if (totalItems > 0) {
+                    if (visibleCount === 0 && q) {
+                        if (!noResultsRow) {
+                            const tbody = container.querySelector('tbody');
+                            noResultsRow = document.createElement('tr');
+                            noResultsRow.className = 'inventory-no-results-row';
+                            tbody.appendChild(noResultsRow);
+                        }
+                        noResultsRow.innerHTML = `<td colspan="7" style="text-align: center; color: #718096; padding: 20px; font-size: 13px;">No products match "<strong>${escapeHTML(q)}</strong>"</td>`;
+                        noResultsRow.style.display = '';
+                    } else if (noResultsRow) {
+                        noResultsRow.style.display = 'none';
+                    }
+                }
+            });
+        }
+
+        function clearInventorySearch() {
+            const input = document.getElementById('inventory-search-input');
+            if (input) {
+                input.value = '';
+                filterInventory('');
+                input.focus();
+            }
         }
 
         async function updateStock(shopkeeperId, productId) {
@@ -775,6 +832,12 @@ async function submitEditProduct() {
                 if (data.image_filename) {
                     const img = row.querySelector('.product-img-cell img');
                     if (img) img.src = '/photos/' + data.image_filename;
+                }
+
+                // Re-evaluate search filter if active
+                const searchInput = document.getElementById('inventory-search-input');
+                if (searchInput && searchInput.value) {
+                    filterInventory(searchInput.value);
                 }
             }
 
