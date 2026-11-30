@@ -87,7 +87,10 @@ function escapeHTML(str) {
             }
         }
 
+        let isFetchingDailyReport = false;
         async function fetchDailyReport() {
+            if (isFetchingDailyReport) return;
+
             const shopId = document.getElementById('report-shop').value;
             const dates = getReportDates();
 
@@ -96,11 +99,27 @@ function escapeHTML(str) {
                 return;
             }
 
-            try {
-                const res = await fetch(`/api/reports/daily?shopkeeper_id=${shopId}&start_date=${dates.start}&end_date=${dates.end}`);
-                const data = await res.json();
+            const btn = document.getElementById('btn-generate-report');
+            const originalBtnHtml = btn ? btn.innerHTML : 'Generate Report';
 
-                if (res.ok) {
+            try {
+                isFetchingDailyReport = true;
+                if (btn) {
+                    btn.disabled = true;
+                    btn.style.opacity = '0.7';
+                    btn.style.cursor = 'not-allowed';
+                    btn.innerHTML = `<span style="display:inline-block; width:12px; height:12px; border:2px solid #fff; border-top-color:transparent; border-radius:50%; animation: spin 0.8s linear infinite; vertical-align:middle; margin-right:6px;"></span> Generating...`;
+                }
+
+                const res = await fetch(`/api/reports/daily?shopkeeper_id=${shopId}&start_date=${dates.start}&end_date=${dates.end}`);
+                let data = null;
+                try {
+                    data = await res.json();
+                } catch (e) {
+                    data = null;
+                }
+
+                if (res.ok && data) {
                     const tbody = document.getElementById('report-table-body');
                     const thead = document.querySelector('#report-table thead tr');
                     tbody.innerHTML = '';
@@ -209,10 +228,20 @@ function escapeHTML(str) {
                         }
                     }
                 } else {
-                    await Swal.fire(data.detail || "Error generating report");
+                    const errMsg = (data && data.detail) ? data.detail : (res.status === 408 ? "Server request timed out. Please try again." : `Error generating report (${res.status})`);
+                    await Swal.fire("Report Error", errMsg, "error");
                 }
             } catch (err) {
-                await Swal.fire("Network error fetching report.");
+                console.error("Report fetch error:", err);
+                await Swal.fire("Network error", "Unable to fetch report. Please check your connection and try again.", "error");
+            } finally {
+                isFetchingDailyReport = false;
+                if (btn) {
+                    btn.disabled = false;
+                    btn.style.opacity = '1';
+                    btn.style.cursor = 'pointer';
+                    btn.innerHTML = originalBtnHtml;
+                }
             }
         }
 

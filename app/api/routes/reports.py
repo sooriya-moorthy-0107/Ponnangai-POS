@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Request, Form, HTTPException, UploadFile, File, Response, status
 from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload, joinedload
 from sqlalchemy import func, text
 from datetime import datetime, date, time
 from typing import List, Optional
@@ -30,12 +30,17 @@ async def get_daily_report(request: Request, shopkeeper_id: int, start_date: str
     except ValueError:
         return JSONResponse(status_code=400, content={"detail": "Invalid date format. Use YYYY-MM-DD"})
 
-    # Fetch bills for this shopkeeper in the date range (inclusive)
-    bills = db.query(Bill).filter(
+    dt_start = datetime.combine(t_start, time.min)
+    dt_end = datetime.combine(t_end, time.max)
+
+    # Fetch bills for this shopkeeper in the date range with eager-loaded items and products to prevent N+1 queries
+    bills = db.query(Bill).options(
+        selectinload(Bill.items).joinedload(BillItem.product)
+    ).filter(
         Bill.cashier_id == shopkeeper_id,
         Bill.is_cancelled == False,
-        func.date(Bill.timestamp) >= t_start,
-        func.date(Bill.timestamp) <= t_end
+        Bill.timestamp >= dt_start,
+        Bill.timestamp <= dt_end
     ).all()
 
     shop = db.query(User).filter(User.id == shopkeeper_id).first()
@@ -92,8 +97,8 @@ async def get_daily_report(request: Request, shopkeeper_id: int, start_date: str
     
     range_cash_tx = db.query(CashTransaction).filter(
         CashTransaction.shopkeeper_id == shopkeeper_id,
-        func.date(CashTransaction.timestamp) >= t_start,
-        func.date(CashTransaction.timestamp) <= t_end
+        CashTransaction.timestamp >= dt_start,
+        CashTransaction.timestamp <= dt_end
     ).order_by(CashTransaction.timestamp.asc()).all()
     
     opening_txs = [tx for tx in range_cash_tx if tx.transaction_type == 'OPENING']
@@ -145,14 +150,19 @@ async def export_daily_report(request: Request, shopkeeper_id: int, start_date: 
     except ValueError:
         return JSONResponse(status_code=400, content={"detail": "Invalid date format. Use YYYY-MM-DD"})
 
+    dt_start = datetime.combine(t_start, time.min)
+    dt_end = datetime.combine(t_end, time.max)
+
     shop = db.query(User).filter(User.id == shopkeeper_id).first()
     shop_name = shop.username if shop else "Unknown"
 
-    bills = db.query(Bill).filter(
+    bills = db.query(Bill).options(
+        selectinload(Bill.items).joinedload(BillItem.product)
+    ).filter(
         Bill.cashier_id == shopkeeper_id,
         Bill.is_cancelled == False,
-        func.date(Bill.timestamp) >= t_start,
-        func.date(Bill.timestamp) <= t_end
+        Bill.timestamp >= dt_start,
+        Bill.timestamp <= dt_end
     ).all()
 
     report_data = {}
@@ -214,8 +224,8 @@ async def export_daily_report(request: Request, shopkeeper_id: int, start_date: 
     
     range_cash_tx = db.query(CashTransaction).filter(
         CashTransaction.shopkeeper_id == shopkeeper_id,
-        func.date(CashTransaction.timestamp) >= t_start,
-        func.date(CashTransaction.timestamp) <= t_end
+        CashTransaction.timestamp >= dt_start,
+        CashTransaction.timestamp <= dt_end
     ).order_by(CashTransaction.timestamp.asc()).all()
     
     opening_txs = [tx for tx in range_cash_tx if tx.transaction_type == 'OPENING']
@@ -306,9 +316,8 @@ async def get_shop_analytics(request: Request, shop_id: int, db: Session = Depen
     if not target_shop:
         return JSONResponse(status_code=404, content={"detail": "Shop not found"})
         
-    bills = db.query(Bill).filter(Bill.cashier_id == shop_id, Bill.is_cancelled == False).all()
-    total_sales = len(bills)
-    total_revenue = sum(b.final_amount for b in bills)
+    total_sales = db.query(func.count(Bill.id)).filter(Bill.cashier_id == shop_id, Bill.is_cancelled == False).scalar() or 0
+    total_revenue = db.query(func.sum(Bill.final_amount)).filter(Bill.cashier_id == shop_id, Bill.is_cancelled == False).scalar() or 0.0
     
     items_query = db.query(
         Product.name,
@@ -341,14 +350,18 @@ async def get_shop_analytics_today(request: Request, shop_id: int, db: Session =
         
     today_start, today_end = get_ist_today_range()
         
-    bills = db.query(Bill).filter(
+    total_sales = db.query(func.count(Bill.id)).filter(
         Bill.cashier_id == shop_id, 
         Bill.is_cancelled == False,
         Bill.timestamp >= today_start,
         Bill.timestamp <= today_end
-    ).all()
-    total_sales = len(bills)
-    total_revenue = sum(b.final_amount for b in bills)
+    ).scalar() or 0
+    total_revenue = db.query(func.sum(Bill.final_amount)).filter(
+        Bill.cashier_id == shop_id, 
+        Bill.is_cancelled == False,
+        Bill.timestamp >= today_start,
+        Bill.timestamp <= today_end
+    ).scalar() or 0.0
     
     items_query = db.query(
         Product.name,
