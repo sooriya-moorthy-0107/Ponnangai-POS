@@ -65,6 +65,14 @@ function escapeHTML(str) {
             if (startDate) startDate.value = todayStr;
             const endDate = document.getElementById('report-end-date');
             if (endDate) endDate.value = todayStr;
+
+            // Restore active shop table in inventory tab
+            try {
+                const savedShopId = localStorage.getItem('selected_admin_shop');
+                if (savedShopId && document.getElementById('inventory-table-wrapper-' + savedShopId)) {
+                    showInventory(savedShopId);
+                }
+            } catch (e) {}
         });
 
         function getReportDates() {
@@ -390,24 +398,106 @@ function escapeHTML(str) {
         }
 
         function showInventory(shopId) {
+            if (!shopId) return;
+            try {
+                localStorage.setItem('selected_admin_shop', String(shopId));
+            } catch (e) {}
             document.querySelectorAll('.inventory-table-container').forEach(el => el.style.display = 'none');
             const target = document.getElementById('inventory-table-wrapper-' + shopId);
             if (target) target.style.display = 'block';
+
+            const selector = document.getElementById('shop-selector');
+            if (selector && selector.value !== String(shopId)) {
+                selector.value = String(shopId);
+            }
+
+            const searchInput = document.getElementById('inventory-search-input');
+            if (searchInput && searchInput.value) {
+                filterInventory(searchInput.value);
+            }
+        }
+
+        function filterInventory(query) {
+            const q = (query || '').toLowerCase().trim();
+            const clearBtn = document.getElementById('inventory-search-clear-btn');
+            if (clearBtn) {
+                clearBtn.style.display = q ? 'inline-block' : 'none';
+            }
+
+            document.querySelectorAll('.inventory-table-container').forEach(container => {
+                const rows = container.querySelectorAll('tbody tr:not(.inventory-no-results-row)');
+                let visibleCount = 0;
+                let totalItems = 0;
+
+                rows.forEach(row => {
+                    const nameCell = row.querySelector('.product-name-cell');
+                    if (!nameCell) return;
+                    totalItems++;
+                    const name = (nameCell.textContent || '').toLowerCase();
+                    if (!q || name.includes(q)) {
+                        row.style.display = '';
+                        visibleCount++;
+                    } else {
+                        row.style.display = 'none';
+                    }
+                });
+
+                let noResultsRow = container.querySelector('.inventory-no-results-row');
+                if (totalItems > 0) {
+                    if (visibleCount === 0 && q) {
+                        if (!noResultsRow) {
+                            const tbody = container.querySelector('tbody');
+                            noResultsRow = document.createElement('tr');
+                            noResultsRow.className = 'inventory-no-results-row';
+                            tbody.appendChild(noResultsRow);
+                        }
+                        noResultsRow.innerHTML = `<td colspan="7" style="text-align: center; color: #718096; padding: 20px; font-size: 13px;">No products match "<strong>${escapeHTML(q)}</strong>"</td>`;
+                        noResultsRow.style.display = '';
+                    } else if (noResultsRow) {
+                        noResultsRow.style.display = 'none';
+                    }
+                }
+            });
+        }
+
+        function clearInventorySearch() {
+            const input = document.getElementById('inventory-search-input');
+            if (input) {
+                input.value = '';
+                filterInventory('');
+                input.focus();
+            }
         }
 
         async function updateStock(shopkeeperId, productId) {
-            const newStock = document.getElementById(`stock-${shopkeeperId}-${productId}`).value;
+            const inputEl = document.getElementById(`stock-${shopkeeperId}-${productId}`);
+            const stockValue = inputEl ? inputEl.value : 0;
             try {
                 const response = await fetch('/api/inventory/update', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ id: productId, stock: parseInt(newStock), shopkeeper_id: shopkeeperId })
+                    body: JSON.stringify({ id: productId, stock: parseInt(stockValue), shopkeeper_id: shopkeeperId })
                 });
                 if (response.ok) {
-                    await Swal.fire('Stock updated successfully!');
-                    location.reload();
+                    const row = document.getElementById(`inventory-row-${shopkeeperId}-${productId}`);
+                    if (row) {
+                        const stockSpan = row.querySelector('.product-stock-cell span');
+                        if (stockSpan) {
+                            const parsedStock = parseInt(stockValue) || 0;
+                            stockSpan.textContent = parsedStock;
+                            stockSpan.style.color = parsedStock < 10 ? 'var(--destructive)' : '';
+                            stockSpan.style.fontWeight = parsedStock < 10 ? 'bold' : 'normal';
+                        }
+                    }
+                    await Swal.fire({
+                        icon: 'success',
+                        title: 'Stock updated successfully!',
+                        timer: 1500,
+                        showConfirmButton: false
+                    });
                 } else {
-                    await Swal.fire('Failed to update stock.');
+                    const data = await response.json().catch(() => ({}));
+                    await Swal.fire(data.detail || 'Failed to update stock.');
                 }
             } catch (err) {
                 await Swal.fire('Error updating stock.');
@@ -671,6 +761,18 @@ function escapeHTML(str) {
         }
     }
 
+function handleEditProductClick(btn) {
+    if (!btn) return;
+    const d = btn.dataset;
+    openEditProductModal(d.productId, d.productName, d.stock, d.shopkeeperId, d.price, d.rateQty);
+}
+
+function handleDeleteProductClick(btn) {
+    if (!btn) return;
+    const d = btn.dataset;
+    deleteProduct(d.productId, d.productName);
+}
+
 function openEditProductModal(id, currentName, currentStock, shopkeeperId, currentPrice, currentRateQty) {
     document.getElementById("edit-product-id").value = id;
     document.getElementById("edit-product-name").value = currentName;
@@ -718,8 +820,58 @@ async function submitEditProduct() {
         const data = await response.json();
         
         if (response.ok) {
-            await Swal.fire(data.detail || "Product updated successfully!");
-            location.reload();
+            closeEditProductModal();
+
+            // In-place DOM update without destroying/reloading catalog view
+            const row = document.getElementById(`inventory-row-${shopkeeperId}-${id}`);
+            if (row) {
+                const nameCell = row.querySelector('.product-name-cell');
+                if (nameCell) nameCell.textContent = name;
+
+                const priceCell = row.querySelector('.product-price-cell');
+                if (priceCell && price) priceCell.textContent = parseFloat(price).toFixed(2);
+
+                const stockSpan = row.querySelector('.product-stock-cell span');
+                if (stockSpan) {
+                    const parsedStock = parseInt(stock) || 0;
+                    stockSpan.textContent = parsedStock;
+                    if (parsedStock < 10) {
+                        stockSpan.style.color = 'var(--destructive)';
+                        stockSpan.style.fontWeight = 'bold';
+                    } else {
+                        stockSpan.style.color = '';
+                        stockSpan.style.fontWeight = 'normal';
+                    }
+                }
+
+                const editBtn = row.querySelector('.btn-edit-product');
+                if (editBtn) {
+                    editBtn.dataset.productId = id;
+                    editBtn.dataset.productName = name;
+                    editBtn.dataset.stock = stock;
+                    editBtn.dataset.shopkeeperId = shopkeeperId;
+                    if (price !== undefined) editBtn.dataset.price = price;
+                    if (rateQty !== undefined) editBtn.dataset.rateQty = rateQty || '';
+                }
+
+                if (data.image_filename) {
+                    const img = row.querySelector('.product-img-cell img');
+                    if (img) img.src = '/photos/' + data.image_filename;
+                }
+
+                // Re-evaluate search filter if active
+                const searchInput = document.getElementById('inventory-search-input');
+                if (searchInput && searchInput.value) {
+                    filterInventory(searchInput.value);
+                }
+            }
+
+            await Swal.fire({
+                icon: 'success',
+                title: data.detail || 'Product updated successfully!',
+                timer: 1500,
+                showConfirmButton: false
+            });
         } else {
             await Swal.fire(data.detail || "Failed to update product.");
         }

@@ -7,10 +7,12 @@
     <title>Shop - Ponnangai POS</title>
     <link rel="icon" type="image/png" href="/static/images/logo.png">
     <link rel="stylesheet" href="/static/css/main.css?v=3">
+    <script src="/static/js/tab_session_guard.js?v=2"></script>
 
-    <!-- SweetAlert2 -->
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <!-- SweetAlert2 (Local) -->
+    <script src="/static/js/sweetalert2.all.min.js"></script>
     <script>
+        window.STORAGE_URL = "{{ storage_url }}";
         // Global SweetAlert configuration for uniform close buttons
         if (typeof Swal !== 'undefined') {
             window.Swal = Swal.mixin({
@@ -89,12 +91,21 @@
                     <div class="product-grid">
                         {% for product in products %}
                         {% if product.stock > 0 %}
-                        {% set prod_img = product.image_filename or '' %}
                         <div class="product-card"
-                            onclick="openProductPopup(Number('{{ product.id }}'), '{{ product.name }}', Number('{{ product.price }}'), Number('{{ product.stock }}'), '{{ product.product_type }}', '{{ product.unit }}', '{{ prod_img }}')"
+                            data-product-id="{{ product.id }}"
+                            data-product-name="{{ product.name }}"
+                            data-price="{{ product.price }}"
+                            data-stock="{{ product.stock }}"
+                            data-product-type="{{ product.product_type or 'solid' }}"
+                            data-unit="{{ product.unit or 'Pcs' }}"
+                            data-image="{{ product.image_filename or '' }}"
+                            onclick="handleProductCardClick(this)"
                             style="cursor: pointer;">
                             {% if product.image_filename %}
-                            <img src="/photos/{{ product.image_filename }}?v=2" alt="{{ product.name }}"
+                            <img src="/photos/{{ product.image_filename }}"
+                                loading="lazy" decoding="async"
+                                onerror="this.onerror=null;this.src='/static/images/no-image.png'"
+                                alt="{{ product.name }}"
                                 class="product-image">
                             {% else %}
                             <div class="product-image"
@@ -103,40 +114,43 @@
                             {% endif %}
                             <div class="product-name">{{ product.name }}</div>
                             <div class="product-price">₹{{ "%.2f"|format(product.price) }}</div>
-                            {% if product.stock <= 5 %} <div
+                            {% if product.stock <= 5 %}
+                            <div class="product-stock-display"
                                 style="font-size: 10px; color: var(--destructive); margin-bottom: 4px; font-weight: bold;">
-                                Only
-                                {{ product.stock }} left!
+                                Only {{ product.stock }} left!
+                            </div>
+                            {% else %}
+                            <div class="product-stock-display" style="font-size: 10px; color: #4A5568; margin-bottom: 4px;">Stock: {{ product.stock }}
+                            </div>
+                            {% endif %}
+                            <button class="btn btn-small" style="margin-top: auto;">Add to Cart</button>
                         </div>
                         {% else %}
-                        <div style="font-size: 10px; color: #4A5568; margin-bottom: 4px;">Stock: {{ product.stock }}
+                        <div class="product-card out-of-stock-card"
+                            data-product-id="{{ product.id }}"
+                            data-stock="0"
+                            style="opacity: 0.65; cursor: not-allowed; position: relative;">
+                            <div
+                                style="position: absolute; top: 10px; left: 10px; background: #E53E3E; color: white; font-size: 10px; font-weight: bold; padding: 4px 8px; border-radius: 4px; z-index: 10;">
+                                OUT OF STOCK</div>
+                            {% if product.image_filename %}
+                            <img src="/photos/{{ product.image_filename }}"
+                                loading="lazy" decoding="async"
+                                onerror="this.onerror=null;this.src='/static/images/no-image.png'"
+                                alt="{{ product.name }}" class="product-image"
+                                style="filter: grayscale(100%);">
+                            {% else %}
+                            <div class="product-image"
+                                style="display: flex; align-items: center; justify-content: center; color: #A0AEC0; font-size: 12px;">
+                                No Image</div>
+                            {% endif %}
+                            <div class="product-name">{{ product.name }}</div>
+                            <div class="product-price">₹{{ "%.2f"|format(product.price) }}</div>
+                            <div class="product-stock-display" style="font-size: 10px; color: #E53E3E; margin-bottom: 4px; font-weight: bold;">Out of Stock</div>
+                            <button class="btn btn-secondary btn-small" style="margin-top: auto; cursor: not-allowed;"
+                                disabled>Out of Stock</button>
                         </div>
                         {% endif %}
-                        <button class="btn btn-small" style="margin-top: auto;">Add to Cart</button>
-                    </div>
-                    {% else %}
-                    <div class="product-card out-of-stock-card"
-                        style="opacity: 0.65; cursor: not-allowed; position: relative;">
-                        <div
-                            style="position: absolute; top: 10px; left: 10px; background: #E53E3E; color: white; font-size: 10px; font-weight: bold; padding: 4px 8px; border-radius: 4px; z-index: 10;">
-                            OUT OF STOCK</div>
-                        {% if product.image_filename %}
-                        <img src="/photos/{{ product.image_filename }}?v=2" alt="{{ product.name }}"
-                            class="product-image" style="filter: grayscale(100%);">
-                        {% else %}
-                        <div class="product-image"
-                            style="display: flex; align-items: center; justify-content: center; color: #A0AEC0; font-size: 12px;">
-                            No Image</div>
-                        {% endif %}
-                        <div class="product-name">{{ product.name }}</div>
-                        <div class="product-price">₹{{ "%.2f"|format(product.price) }}</div>
-                        <div style="font-size: 10px; color: #E53E3E; margin-bottom: 4px; font-weight: bold;">Out of
-                            Stock</div>
-                        <button class="btn btn-secondary btn-small" style="margin-top: auto; cursor: not-allowed;"
-                            disabled>Out
-                            of Stock</button>
-                    </div>
-                    {% endif %}
                     {% else %}
                     <div style="grid-column: 1 / -1; text-align: center; padding: 40px; color: #718096;">
                         No products found. Please ask the Manager to add some inventory.
@@ -182,7 +196,7 @@
                         </div>
                     </div>
 
-                    <button class="btn" style="margin-top: 24px; font-size: 18px; padding: 16px;"
+                    <button id="submit-bill-btn" class="btn" style="margin-top: 24px; font-size: 18px; padding: 16px;"
                         onclick="submitBill()">
                         Confirm & Print Bill
                     </button>
@@ -276,7 +290,7 @@
         </div>
     </div>
 
-    <script src="/static/js/app.js?v=8"></script>
+    <script src="/static/js/app.js?v=14"></script>
     <script>
         const ACTIVE_SHOPKEEPER_ID = '{{ target_shopkeeper_id }}';
     </script>

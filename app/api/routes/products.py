@@ -9,13 +9,17 @@ import os, csv, io, uuid, secrets
 
 from app.models.database import get_db
 from app.models.domain import User, Product, ShopInventory, Bill, BillItem, CashTransaction
-from app.utils.helpers import get_product_sort_key, clean_csv_val, parse_csv_int
+from app.utils.helpers import (
+    get_product_sort_key, clean_csv_val, parse_csv_int,
+    read_bounded_upload, validate_image_bytes, MAX_IMAGE_SIZE, MAX_CSV_SIZE, ALLOWED_IMAGE_EXTENSIONS
+)
+from app.utils.photo_mapper import auto_map_product_photo
 from app.core.config import SECRET_KEY
 from app.core.security import pwd_context
 from app.api.dependencies import get_current_user
 
 router = APIRouter()
-templates = Jinja2Templates(directory="templates")
+from app.core.templates import templates
 
 @router.post("/api/products/{product_id}/edit")
 async def edit_product_info(request: Request, product_id: int, name: str = Form(...), price: float = Form(None), rate_qty: float = Form(None), stock: int = Form(None), shopkeeper_id: int = Form(None), db: Session = Depends(get_db)):
@@ -48,29 +52,35 @@ async def edit_product_info(request: Request, product_id: int, name: str = Form(
             new_inv = ShopInventory(shopkeeper_id=shopkeeper_id, product_id=product_id, stock=stock)
             db.add(new_inv)
     
+    new_filename = None
     if file and hasattr(file, "filename") and file.filename:
-        if not file.content_type or not file.content_type.startswith("image/"):
-            return JSONResponse(status_code=400, content={"detail": "Invalid file type. Only image files are allowed."})
-            
         ext = os.path.splitext(file.filename)[1].lower()
-        if not ext:
-            ext = ".jpg"
+        if ext not in ALLOWED_IMAGE_EXTENSIONS:
+            return JSONResponse(status_code=400, content={"detail": "Invalid file extension. Allowed: JPG, PNG, WebP."})
+            
+        try:
+            content = await read_bounded_upload(file, MAX_IMAGE_SIZE)
+        except ValueError as e:
+            return JSONResponse(status_code=413, content={"detail": str(e)})
+
+        if not validate_image_bytes(content):
+            return JSONResponse(status_code=400, content={"detail": "Invalid image content. File header does not match a valid image."})
+
         new_filename = f"product_{product_id}_{uuid.uuid4().hex}{ext}"
         file_path = os.path.join("photos", new_filename)
         
-        content = await file.read()
         with open(file_path, "wb") as f:
             f.write(content)
             
-        product.image_filename = new_filename
+        db.query(Product).filter(
+            func.lower(func.trim(Product.name)) == product.name.lower().strip()
+        ).update({"image_filename": new_filename}, synchronize_session=False)
         
     db.commit()
-    
-    debug_msg = f"File present: {file is not None}"
-    if file:
-        debug_msg += f", filename: {getattr(file, 'filename', None)}"
-        
-    return {"status": "success", "detail": f"Product updated successfully! Debug: {debug_msg}"}
+    resp_data = {"status": "success", "detail": "Product updated successfully!"}
+    if new_filename:
+        resp_data["image_filename"] = new_filename
+    return resp_data
 
 @router.post("/api/products/add")
 async def add_product(request: Request, data: dict, db: Session = Depends(get_db)):
@@ -88,13 +98,22 @@ async def add_product(request: Request, data: dict, db: Session = Depends(get_db
     if not name or price is None or not shopkeeper_id:
         return JSONResponse(status_code=400, content={"detail": "Missing name, price, or shopkeeper_id"})
         
+    # Find existing image if another shop has the same product
+    existing_img = db.query(Product).filter(
+        func.lower(func.trim(Product.name)) == name.lower().strip(),
+        Product.image_filename != None,
+        Product.image_filename != ""
+    ).first()
+    img_filename = existing_img.image_filename if (existing_img and existing_img.image_filename) else auto_map_product_photo(name)
+
     new_product = Product(
         name=name,
         price=float(price),
         shopkeeper_id=int(shopkeeper_id),
         is_deleted=False,
         product_type=product_type,
-        unit=unit
+        unit=unit,
+        image_filename=img_filename
     )
     db.add(new_product)
     db.commit()
@@ -131,10 +150,14 @@ async def bulk_upload_products(request: Request, shopkeeper_id: int = Form(...),
     if not user or user.role not in ["Admin", "Manager", "Owner"]:
         return JSONResponse(status_code=403, content={"detail": "Unauthorized"})
         
-    if not file.filename.endswith('.csv'):
-        return JSONResponse(status_code=400, content={"detail": "File must be a CSV"})
+    if not file.filename or not file.filename.lower().endswith('.csv'):
+        return JSONResponse(status_code=400, content={"detail": "File must be a CSV (.csv)"})
         
-    content = await file.read()
+    try:
+        content = await read_bounded_upload(file, MAX_CSV_SIZE)
+    except ValueError as e:
+        return JSONResponse(status_code=413, content={"detail": str(e)})
+
     try:
         decoded = content.decode('utf-8-sig')
     except Exception:
@@ -187,10 +210,16 @@ async def bulk_upload_products(request: Request, shopkeeper_id: int = Form(...),
                 break
 
         stock_val = None
-        for key in ["initialstock", "stock", "newstock", "qty", "quantity", "initialqty", "currentstock", "count"]:
+        stock_keys = ["initialstock", "stock", "newstock", "qty", "quantity", "initialqty", "count"]
+        stock_col = None
+        for key in stock_keys:
             if key in norm_row:
-                stock_val = norm_row[key]
+                stock_col = key
                 break
+        if stock_col is not None:
+            raw_val = norm_row[stock_col]
+            if raw_val is not None and str(raw_val).strip() != "":
+                stock_val = raw_val
 
         product_type_val = None
         for key in ["producttype", "type", "category"]:
@@ -246,13 +275,7 @@ async def bulk_upload_products(request: Request, shopkeeper_id: int = Form(...),
                     existing.is_deleted = False
                     existing.product_type = p_type
                     existing.unit = p_unit
-                    cleaned_image = clean_csv_val(image_val)
-                    if cleaned_image:
-                        raw_img = cleaned_image
-                        image_filename = raw_img.lower().replace(" ", "_").replace("-", "")
-                        if not image_filename.endswith(".jpg"):
-                            image_filename += ".jpg"
-                        existing.image_filename = image_filename
+                    existing.image_filename = auto_map_product_photo(p_name, image_val)
                     db.commit()
                     
                     # Update or create ShopInventory record
@@ -269,14 +292,7 @@ async def bulk_upload_products(request: Request, shopkeeper_id: int = Form(...),
                     updated_count += 1
                 else:
                     # Create new shopkeeper-specific product
-                    cleaned_image = clean_csv_val(image_val)
-                    if cleaned_image:
-                        raw_img = cleaned_image
-                        image_filename = raw_img.lower().replace(" ", "_").replace("-", "")
-                        if not image_filename.endswith(".jpg"):
-                            image_filename += ".jpg"
-                    else:
-                        image_filename = p_name.lower().replace(" ", "_").replace("-", "") + ".jpg"
+                    image_filename = auto_map_product_photo(p_name, image_val)
                     
                     new_product = Product(
                         name=p_name,
@@ -338,32 +354,33 @@ async def upload_product_image(request: Request, product_id: int, db: Session = 
     if not product:
         return JSONResponse(status_code=404, content={"detail": "Product not found"})
         
-    if not file.filename:
+    if not file or not getattr(file, "filename", None):
         return JSONResponse(status_code=400, content={"detail": "No file uploaded"})
         
-    if not file.content_type or not file.content_type.startswith("image/"):
-        return JSONResponse(status_code=400, content={"detail": "Invalid file type. Only image files are allowed."})
-        
-    # Generate clean filename based on product ID
     ext = os.path.splitext(file.filename)[1].lower()
-    if not ext:
-        ext = ".jpg"
+    if ext not in ALLOWED_IMAGE_EXTENSIONS:
+        return JSONResponse(status_code=400, content={"detail": "Invalid file extension. Allowed: JPG, PNG, WebP."})
+        
+    try:
+        content = await read_bounded_upload(file, MAX_IMAGE_SIZE)
+    except ValueError as e:
+        return JSONResponse(status_code=413, content={"detail": str(e)})
+
+    if not validate_image_bytes(content):
+        return JSONResponse(status_code=400, content={"detail": "Invalid image content. File header does not match a valid image."})
+
+    # Generate clean filename based on product ID
     new_filename = f"product_{product_id}_{uuid.uuid4().hex}{ext}"
     file_path = os.path.join("photos", new_filename)
     
-    # Save the file
-    content = await file.read()
     with open(file_path, "wb") as f:
         f.write(content)
         
-    # Update DB
-    # Update DB
-    product.image_filename = new_filename
+    # Update DB for this product and all products with the exact same name
+    db.query(Product).filter(
+        func.lower(func.trim(Product.name)) == product.name.lower().strip()
+    ).update({"image_filename": new_filename}, synchronize_session=False)
     db.commit()
     
-    debug_msg = f"File present: {file is not None}"
-    if file:
-        debug_msg += f", filename: {getattr(file, 'filename', None)}"
-        
-    return {"status": "success", "detail": f"Photo updated successfully! Debug: {debug_msg}", "image_filename": new_filename}
+    return {"status": "success", "detail": "Photo updated successfully!", "image_filename": new_filename}
 

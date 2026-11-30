@@ -7,8 +7,8 @@
     <link rel="icon" type="image/png" href="/static/images/logo.png">
         <link rel="stylesheet" href="/static/css/main.css">
 
-    <!-- SweetAlert2 -->
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <!-- SweetAlert2 (Local) -->
+    <script src="/static/js/sweetalert2.all.min.js"></script>
     <script>
         // Global SweetAlert configuration for uniform close buttons
         if (typeof Swal !== 'undefined') {
@@ -38,7 +38,7 @@
             </div>
             {% endif %}
 
-            <form action="/login" method="POST">
+            <form action="/login" method="POST" onsubmit="sessionStorage.setItem('pos_session_active', 'true');">
                 <div class="form-group-md">
                     <label class="form-label">Username</label>
                     <input type="text" name="username" placeholder="Enter username" required autocomplete="off">

@@ -9,13 +9,13 @@ import os, csv, io, uuid, secrets
 
 from app.models.database import get_db
 from app.models.domain import User, Product, ShopInventory, Bill, BillItem, CashTransaction
-from app.utils.helpers import get_product_sort_key, clean_csv_val, parse_csv_int
+from app.utils.helpers import get_product_sort_key, clean_csv_val, parse_csv_int, read_bounded_upload, MAX_CSV_SIZE
 from app.core.config import SECRET_KEY
 from app.core.security import pwd_context
 from app.api.dependencies import get_current_user
 
 router = APIRouter()
-templates = Jinja2Templates(directory="templates")
+from app.core.templates import templates
 
 @router.post("/api/inventory/update")
 async def update_inventory(request: Request, data: dict, db: Session = Depends(get_db)):
@@ -115,10 +115,14 @@ async def bulk_upload_inventory(request: Request, shopkeeper_id: int = Form(...)
         
     if user.role == "Shopkeeper" and user.id != shopkeeper_id:
         return JSONResponse(status_code=403, content={"detail": "Unauthorized: Shopkeepers can only update their own inventory."})
-    if not file.filename.endswith('.csv'):
-        return JSONResponse(status_code=400, content={"detail": "File must be a CSV"})
+    if not file.filename or not file.filename.lower().endswith('.csv'):
+        return JSONResponse(status_code=400, content={"detail": "File must be a CSV (.csv)"})
         
-    content = await file.read()
+    try:
+        content = await read_bounded_upload(file, MAX_CSV_SIZE)
+    except ValueError as e:
+        return JSONResponse(status_code=413, content={"detail": str(e)})
+
     try:
         decoded = content.decode('utf-8-sig')
     except Exception:
@@ -170,16 +174,23 @@ async def bulk_upload_inventory(request: Request, shopkeeper_id: int = Form(...)
                 prod_name = norm_row[key]
                 break
                 
-        # Find New Stock / Qty
+        # Find New Stock / Qty to add
         new_stock = None
-        for key in ["newstock", "stock", "currentstock", "newqty", "newquantity", "qty", "quantity", "stockcount", "count"]:
-            if key in norm_row and norm_row[key] is not None and str(norm_row[key]).strip() != "":
-                new_stock = norm_row[key]
+        stock_keys = ["newstock", "newqty", "newquantity", "addstock", "addedstock", "stock", "qty", "quantity", "stockcount", "count"]
+        stock_col = None
+        for key in stock_keys:
+            if key in norm_row:
+                stock_col = key
                 break
+                
+        if stock_col is not None:
+            raw_val = norm_row[stock_col]
+            if raw_val is not None and str(raw_val).strip() != "":
+                new_stock = raw_val
                 
         if (prod_id or prod_name) and new_stock is not None:
             nstock = parse_csv_int(new_stock, None)
-            if nstock is not None:
+            if nstock is not None and nstock != 0:
                 product = None
                 
                 # Compatibility fallback: match by ID if ID column is present and valid

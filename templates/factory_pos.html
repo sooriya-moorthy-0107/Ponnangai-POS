@@ -9,10 +9,12 @@
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
 
     <link rel="stylesheet" href="/static/css/main.css?v=3">
+    <script src="/static/js/tab_session_guard.js?v=2"></script>
 
-    <!-- SweetAlert2 -->
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <!-- SweetAlert2 (Local) -->
+    <script src="/static/js/sweetalert2.all.min.js"></script>
     <script>
+        window.STORAGE_URL = "{{ storage_url }}";
         // Global SweetAlert configuration for uniform close buttons
         if (typeof Swal !== 'undefined') {
             window.Swal = Swal.mixin({
@@ -88,11 +90,19 @@
                     <!-- Product Grid -->
                     <div class="product-grid">
                         {% for p in liquid_products %}
-                        {% set p_img = p.image_filename or '' %}
-                        <div class="product-card" onclick="openLiquidPopup(Number('{{ p.id }}'), '{{ p.name }}', Number('{{ p.price }}'), Number('{{ p.rate_qty or 0 }}'), '{{ p_img }}')"
+                        <div class="product-card"
+                            data-id="{{ p.id }}"
+                            data-name="{{ p.name }}"
+                            data-price="{{ p.price }}"
+                            data-rate-qty="{{ p.rate_qty or 0 }}"
+                            data-image="{{ p.image_filename or '' }}"
+                            onclick="handleLiquidCardClick(this)"
                             style="cursor: pointer;">
                             {% if p.image_filename %}
-                            <img src="/photos/{{ p.image_filename }}?v=2" alt="{{ p.name }}" class="product-image">
+                            <img src="/photos/{{ p.image_filename }}"
+                                loading="lazy" decoding="async"
+                                onerror="this.onerror=null;this.src='/static/images/no-image.png'"
+                                alt="{{ p.name }}" class="product-image">
                             {% else %}
                             <div class="product-image"
                                 style="display: flex; align-items: center; justify-content: center; color: #A0AEC0; font-size: 12px;">
@@ -105,12 +115,19 @@
                         {% endfor %}
 
                         {% for p in solid_products %}
-                        {% set p_img = p.image_filename or '' %}
                         <div class="product-card"
-                            onclick="openSolidPopup(Number('{{ p.id }}'), '{{ p.name }}', Number('{{ p.price }}'), '{{ p.unit }}', '{{ p_img }}')"
+                            data-id="{{ p.id }}"
+                            data-name="{{ p.name }}"
+                            data-price="{{ p.price }}"
+                            data-unit="{{ p.unit }}"
+                            data-image="{{ p.image_filename or '' }}"
+                            onclick="handleSolidCardClick(this)"
                             style="cursor: pointer;">
                             {% if p.image_filename %}
-                            <img src="/photos/{{ p.image_filename }}?v=2" alt="{{ p.name }}" class="product-image">
+                            <img src="/photos/{{ p.image_filename }}"
+                                loading="lazy" decoding="async"
+                                onerror="this.onerror=null;this.src='/static/images/no-image.png'"
+                                alt="{{ p.name }}" class="product-image">
                             {% else %}
                             <div class="product-image"
                                 style="display: flex; align-items: center; justify-content: center; color: #A0AEC0; font-size: 12px;">
@@ -171,7 +188,7 @@
                             </div>
                         </div>
 
-                        <button class="btn" style="margin-top: 24px; font-size: 18px; padding: 16px;"
+                        <button id="submit-bill-btn" class="btn" style="margin-top: 24px; font-size: 18px; padding: 16px;"
                             onclick="submitBill()">
                             Confirm & Print Bill
                         </button>
@@ -421,7 +438,7 @@
             </div>
         </div>
 
-        <script src="/static/js/factory_pos.js?v=21"></script>
+        <script src="/static/js/factory_pos.js?v=25"></script>
 </body>
 
 </html>

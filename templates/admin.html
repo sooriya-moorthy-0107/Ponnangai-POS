@@ -7,9 +7,10 @@
     <title>{{ user.role }} Dashboard - Ponnangai POS</title>
     <link rel="icon" type="image/png" href="/static/images/logo.png">
     <link rel="stylesheet" href="/static/css/main.css">
+    <script src="/static/js/tab_session_guard.js?v=2"></script>
 
-    <!-- SweetAlert2 -->
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <!-- SweetAlert2 (Local) -->
+    <script src="/static/js/sweetalert2.all.min.js"></script>
     <script>
         // Global SweetAlert configuration for uniform close buttons
         if (typeof Swal !== 'undefined') {
@@ -262,14 +263,27 @@
                 </div>
 
                 <div id="admin-shop-inv-section">
-                    <div style="margin-bottom: 16px;">
-                        <label style="font-weight: 600; margin-right: 8px;">Select Shop:</label>
-                        <select id="shop-selector" onchange="showInventory(this.value)"
-                            style="padding: 6px; border-radius: 4px; border: 1px solid #CBD5E0;">
-                            {% for sk in shopkeepers %}
-                            <option value="{{ sk.id }}">{{ sk.username }}</option>
-                            {% endfor %}
-                        </select>
+                    <div style="margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <label style="font-weight: 600;">Select Shop:</label>
+                            <select id="shop-selector" onchange="showInventory(this.value)"
+                                style="padding: 6px 10px; border-radius: 4px; border: 1px solid #CBD5E0; font-size: 14px; background: white;">
+                                {% for sk in shopkeepers %}
+                                <option value="{{ sk.id }}">{{ sk.username }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div style="position: relative; display: flex; align-items: center; min-width: 220px; max-width: 320px; width: 100%;">
+                            <span style="position: absolute; left: 10px; color: #A0AEC0; font-size: 13px; pointer-events: none;">🔍</span>
+                            <input type="text" id="inventory-search-input" placeholder="Search products..."
+                                oninput="filterInventory(this.value)"
+                                style="width: 100%; padding: 6px 28px 6px 30px; border-radius: 6px; border: 1px solid #CBD5E0; font-size: 13px; outline: none; transition: border-color 0.2s;"
+                                onfocus="this.style.borderColor='var(--primary)'"
+                                onblur="this.style.borderColor='#CBD5E0'">
+                            <button type="button" id="inventory-search-clear-btn" onclick="clearInventorySearch()"
+                                style="position: absolute; right: 6px; background: none; border: none; font-size: 13px; color: #A0AEC0; cursor: pointer; display: none; padding: 2px 4px; line-height: 1;"
+                                title="Clear search">✕</button>
+                        </div>
                     </div>
 
                     <div style="overflow-x: auto;">
@@ -298,11 +312,14 @@
                                     {% set stk = shop_inventory.get(sk.id, {}).get(product.id, 0) %}
                                     {% set ns.has_items = true %}
                                     {% set ns.sno = ns.sno + 1 %}
-                                    <tr>
+                                    <tr id="inventory-row-{{ sk.id }}-{{ product.id }}">
                                         <td>{{ ns.sno }}</td>
-                                        <td>
+                                        <td class="product-img-cell">
                                             {% if product.image_filename %}
-                                            <img src="/photos/{{ product.image_filename }}?v=2" alt="{{ product.name }}"
+                                            <img src="{% if storage_url %}{{ storage_url }}/{{ product.image_filename }}{% else %}/photos/{{ product.image_filename }}{% endif %}"
+                                                loading="lazy" decoding="async"
+                                                onerror="this.onerror=null;this.src='/static/images/no-image.png'"
+                                                alt="{{ product.name }}"
                                                 style="width: 40px; height: 40px; object-fit: cover; border-radius: 4px; border: 1px solid #E2E8F0;">
                                             {% else %}
                                             <div
@@ -310,10 +327,10 @@
                                                 None</div>
                                             {% endif %}
                                         </td>
-                                        <td>{{ product.name }}</td>
+                                        <td class="product-name-cell">{{ product.name }}</td>
                                         {% if sk.role != 'Factory' %}
-                                        <td>{{ "%.2f"|format(product.price) }}</td>
-                                        <td>
+                                        <td class="product-price-cell">{{ "%.2f"|format(product.price) }}</td>
+                                        <td class="product-stock-cell">
                                             <span
                                                 {% if stk < 10 %}style="color: var(--destructive); font-weight: bold;"{% endif %}>
                                                 {{ stk }}
@@ -323,10 +340,18 @@
                                         {% if user.role in ['Admin', 'Manager', 'Owner'] %}
                                         <td>
                                             <div style="display: flex; gap: 8px; align-items: center;">
-                                                <button class="btn btn-secondary btn-small"
-                                                    onclick="openEditProductModal('{{ product.id }}', '{{ product.name }}', '{{ stk }}', '{{ sk.id }}', '{{ product.price }}', '{{ product.rate_qty or '' }}')">Edit</button>
+                                                <button class="btn btn-secondary btn-small btn-edit-product"
+                                                    data-product-id="{{ product.id }}"
+                                                    data-product-name="{{ product.name }}"
+                                                    data-stock="{{ stk }}"
+                                                    data-shopkeeper-id="{{ sk.id }}"
+                                                    data-price="{{ product.price }}"
+                                                    data-rate-qty="{{ product.rate_qty or '' }}"
+                                                    onclick="handleEditProductClick(this)">Edit</button>
                                                 <button class="btn btn-destructive btn-small"
-                                                    onclick="deleteProduct('{{ product.id }}', '{{ product.name }}')">Delete</button>
+                                                    data-product-id="{{ product.id }}"
+                                                    data-product-name="{{ product.name }}"
+                                                    onclick="handleDeleteProductClick(this)">Delete</button>
                                             </div>
                                         </td>
                                         {% endif %}
@@ -716,7 +741,7 @@
         </div>
     </div>
 
-    <script src="/static/js/admin_v2.js?v=4"></script>
+    <script src="/static/js/admin_v2.js?v=7"></script>
 </body>
 
 </html>

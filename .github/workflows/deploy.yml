@@ -1,0 +1,42 @@
+name: Deploy to Zoho Catalyst AppSail (Production)
+
+on:
+  push:
+    branches:
+      - production
+  pull_request:
+    branches:
+      - production
+    types:
+      - closed
+
+jobs:
+  deploy:
+    # Only run on direct pushes to production or merged pull requests targeting production
+    if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.merged == true)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js (for Catalyst CLI)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Catalyst CLI
+        run: npm install -g zcatalyst-cli
+
+      - name: Install Linux App Dependencies into lib
+        run: |
+          pip install --no-user --only-binary=:all: --platform manylinux2014_x86_64 --implementation cp --python-version 3.13 -r requirements.txt -t ./lib
+
+      - name: Deploy AppSail to Catalyst (India DC)
+        run: |
+          catalyst deploy --only appsail --dc in --project 103896000000013051 --org 60094627839 --token ${{ secrets.CATALYST_TOKEN }}
