@@ -198,14 +198,35 @@ function escapeHTML(str) {
                 }
 
                 if (res.ok && data) {
-                    if (!data.data || data.data.length === 0) {
+                    const tbody = document.getElementById('report-table-body');
+                    const thead = document.querySelector('#report-table thead tr');
+                    tbody.innerHTML = '';
+
+                    thead.innerHTML = `
+                        <th>Product Name</th>
+                        <th>Bottle Type</th>
+                        <th>Packaging Type</th>
+                        <th style="text-align: right;">Total Quantity Sold</th>
+                        <th style="text-align: right;">Total Revenue (Rs)</th>
+                    `;
+
+                    const hasItems = data.data && data.data.length > 0;
+                    const hasFinancials = data.revenue_breakdown && (
+                        (Number(data.total_revenue) || 0) > 0 ||
+                        (Number(data.total_cash_out) || 0) > 0 ||
+                        (Number(data.total_cash_in) || 0) > 0 ||
+                        (Number(data.opening_balance) || 0) > 0 ||
+                        (Number(data.total_collected) || 0) > 0
+                    );
+
+                    if (!hasItems && !hasFinancials) {
                         document.getElementById('report-results').style.display = 'none';
                         document.getElementById('report-empty').style.display = 'block';
                     } else {
                         document.getElementById('report-empty').style.display = 'none';
                         document.getElementById('report-results').style.display = 'block';
 
-                        // Top Revenue
+                        // Top Revenue Banner
                         if (data.revenue_breakdown) {
                             document.getElementById('report-top-revenue').innerHTML = `
                                 <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
@@ -221,30 +242,78 @@ function escapeHTML(str) {
                             `;
                         }
 
-                        // Product Sales Table
-                        const tbody = document.getElementById('report-table-body');
-                        const thead = document.querySelector('#report-table thead tr');
-                        tbody.innerHTML = '';
+                        let totalRev = 0;
+                        if (hasItems) {
+                            data.data.forEach(row => {
+                                totalRev += Number(row.total_revenue || 0);
+                                const tr = document.createElement('tr');
+                                tr.innerHTML = `
+                                    <td><strong>${escapeHTML(row.product)}</strong></td>
+                                    <td>${row.bottle_type !== 'N/A' ? escapeHTML(row.bottle_type) : '<span style="color:#A0AEC0;">-</span>'}</td>
+                                    <td>
+                                        <span style="font-size: 11px; padding: 2px 6px; border-radius: 4px; font-weight: bold; text-transform: uppercase; ${row.packaging === 'bottle' ? 'background: #EBF8FF; color: #2B6CB0;' : 'background: #EDF2F7; color: #4A5568;'}">
+                                            ${escapeHTML(row.packaging)}
+                                        </span>
+                                    </td>
+                                    <td style="text-align: right; font-weight: 600;">${Number(row.total_quantity || 0).toFixed(2)}</td>
+                                    <td style="text-align: right; color: var(--primary); font-weight: bold;">₹${Number(row.total_revenue || 0).toFixed(2)}</td>
+                                `;
+                                tbody.appendChild(tr);
+                            });
 
-                        thead.innerHTML = `
-                            <th>Product Name</th>
-                            <th>Bottle Type</th>
-                            <th>Packaging Type</th>
-                            <th style="text-align: right;">Total Quantity Sold</th>
-                            <th style="text-align: right;">Total Revenue (Rs)</th>
-                        `;
-
-                        data.data.forEach(row => {
-                            const tr = document.createElement('tr');
-                            tr.innerHTML = `
-                                <td><strong>${escapeHTML(row.product)}</strong></td>
-                                <td>${row.bottle_type !== 'N/A' ? escapeHTML(row.bottle_type) : '-'}</td>
-                                <td>${escapeHTML(row.packaging)}</td>
-                                <td style="text-align: right;">${row.total_quantity.toFixed(2)}</td>
-                                <td style="text-align: right;">₹${row.total_revenue.toFixed(2)}</td>
+                            // Total Revenue Sum Row
+                            const sumRow = document.createElement('tr');
+                            sumRow.style.backgroundColor = '#EBF8FF';
+                            sumRow.innerHTML = `
+                                <td colspan="4" style="text-align: right; font-weight: bold; color: #2B6CB0;">Total Revenue:</td>
+                                <td style="text-align: right; font-weight: bold; color: var(--primary);">₹${totalRev.toFixed(2)}</td>
                             `;
-                            tbody.appendChild(tr);
-                        });
+                            tbody.appendChild(sumRow);
+                        } else {
+                            const emptyRow = document.createElement('tr');
+                            emptyRow.innerHTML = `
+                                <td colspan="5" style="text-align: center; color: #718096; padding: 14px;">No products sold for the selected shop and date.</td>
+                            `;
+                            tbody.appendChild(emptyRow);
+                        }
+
+                        // Split-up Breakdown (Reconciliation Rows)
+                        if (data.revenue_breakdown) {
+                            const cashSales = Number(data.revenue_breakdown.Cash || 0);
+                            const openingBal = Number(data.opening_balance || 0);
+                            const totalExp = Number(data.total_cash_out || 0);
+                            const totalColl = Number(data.total_collected || 0);
+                            const otherIn = Number(data.total_cash_in || 0);
+                            const netGen = (typeof data.net_cash_generated !== 'undefined') ? Number(data.net_cash_generated) : (cashSales + otherIn - totalExp);
+                            const drawerCash = (typeof data.expected_drawer_cash !== 'undefined') ? Number(data.expected_drawer_cash) : (openingBal + netGen - totalColl);
+
+                            let breakDownHtml = `
+                                <tr style="background-color: #F7FAFC;"><td colspan="4" style="text-align: right; color: #4A5568;">Cash Sales:</td><td style="text-align: right;">₹${cashSales.toFixed(2)}</td></tr>
+                                <tr style="background-color: #F7FAFC;"><td colspan="4" style="text-align: right; color: #4A5568;">UPI Sales:</td><td style="text-align: right;">₹${Number(data.revenue_breakdown.UPI || 0).toFixed(2)}</td></tr>
+                                <tr style="background-color: #F7FAFC;"><td colspan="4" style="text-align: right; color: #4A5568;">Card Sales:</td><td style="text-align: right;">₹${Number(data.revenue_breakdown.Card || 0).toFixed(2)}</td></tr>
+                                <tr style="background-color: #FFF5F5;"><td colspan="4" style="text-align: right; color: #C53030; font-weight: 600;">Shop Expenses:</td><td style="text-align: right; color: #C53030; font-weight: 600;">-₹${totalExp.toFixed(2)}</td></tr>
+                            `;
+                            if (otherIn > 0) {
+                                breakDownHtml += `<tr style="background-color: #F7FAFC;"><td colspan="4" style="text-align: right; color: #319795;">Other Money IN:</td><td style="text-align: right; color: #319795;">+₹${otherIn.toFixed(2)}</td></tr>`;
+                            }
+                            breakDownHtml += `
+                                <tr style="background-color: #EBF8FF;"><td colspan="4" style="text-align: right; font-weight: bold; color: #2B6CB0;">Net Cash Generated (Earnings):</td><td style="text-align: right; font-weight: bold; color: #2B6CB0;">₹${netGen.toFixed(2)}</td></tr>
+                            `;
+                            if (totalColl > 0) {
+                                breakDownHtml += `
+                                    <tr style="background-color: #FFFAF0;"><td colspan="4" style="text-align: right; font-weight: 600; color: #DD6B20;">Cash Handover to Owner / Pickup:</td><td style="text-align: right; font-weight: 600; color: #DD6B20;">-₹${totalColl.toFixed(2)}</td></tr>
+                                `;
+                            }
+                            if (openingBal > 0) {
+                                breakDownHtml += `
+                                    <tr style="background-color: #F7FAFC;"><td colspan="4" style="text-align: right; color: #718096;">Starting Float (Opening Balance):</td><td style="text-align: right; color: #718096;">+₹${openingBal.toFixed(2)}</td></tr>
+                                `;
+                            }
+                            breakDownHtml += `
+                                <tr style="background-color: #F0FFF4;"><td colspan="4" style="text-align: right; font-weight: bold; color: #2F855A; font-size: 15px;">Expected Cash in Drawer:</td><td style="text-align: right; font-weight: bold; color: #2F855A; font-size: 15px;">₹${drawerCash.toFixed(2)}</td></tr>
+                            `;
+                            tbody.insertAdjacentHTML('beforeend', breakDownHtml);
+                        }
 
                         // Bottle Counts
                         const bottleCountsDiv = document.getElementById('report-bottle-counts');
