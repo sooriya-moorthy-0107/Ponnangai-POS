@@ -87,24 +87,42 @@ async def get_daily_report(request: Request, shopkeeper_id: int, start_date: str
     
     total_cash_in = 0.0
     total_cash_out = 0.0
-    all_cash_tx = db.query(CashTransaction).filter(CashTransaction.shopkeeper_id == shopkeeper_id).all()
-    for tx in all_cash_tx:
-        if tx.timestamp:
-            tx_date = tx.timestamp.date()
-            if t_start <= tx_date <= t_end:
-                if tx.transaction_type == 'IN':
-                    total_cash_in += tx.amount
-                elif tx.transaction_type == 'OUT':
-                    total_cash_out += tx.amount
+    total_collected = 0.0
+    
+    range_cash_tx = db.query(CashTransaction).filter(
+        CashTransaction.shopkeeper_id == shopkeeper_id,
+        func.date(CashTransaction.timestamp) >= t_start,
+        func.date(CashTransaction.timestamp) <= t_end
+    ).order_by(CashTransaction.timestamp.asc()).all()
+    
+    opening_txs = [tx for tx in range_cash_tx if tx.transaction_type == 'OPENING']
+    # For a single day or date range, use the initial starting float (earliest opening balance in the range)
+    opening_balance = opening_txs[0].amount if opening_txs else 0.0
+    
+    for tx in range_cash_tx:
+        if tx.transaction_type == 'IN':
+            total_cash_in += tx.amount
+        elif tx.transaction_type in ['OUT', 'EXPENSE']:
+            total_cash_out += tx.amount
+        elif tx.transaction_type == 'COLLECTION':
+            total_collected += tx.amount
             
+    cash_sales = revenue_breakdown.get('Cash', 0.0)
+    net_cash_generated = cash_sales + total_cash_in - total_cash_out
+    expected_drawer_cash = opening_balance + net_cash_generated - total_collected
+
     return {
         "status": "success", 
         "data": results, 
         "shop_role": shop_role, 
         "bottle_counts": bottle_counts, 
         "revenue_breakdown": revenue_breakdown,
+        "opening_balance": opening_balance,
         "total_cash_in": total_cash_in,
-        "total_cash_out": total_cash_out
+        "total_cash_out": total_cash_out,
+        "total_collected": total_collected,
+        "net_cash_generated": net_cash_generated,
+        "expected_drawer_cash": expected_drawer_cash
     }
 
 @router.get("/api/reports/daily/export")
@@ -191,15 +209,28 @@ async def export_daily_report(request: Request, shopkeeper_id: int, start_date: 
     
     total_cash_in = 0.0
     total_cash_out = 0.0
-    all_cash_tx = db.query(CashTransaction).filter(CashTransaction.shopkeeper_id == shopkeeper_id).all()
-    for tx in all_cash_tx:
-        if tx.timestamp:
-            tx_date = tx.timestamp.date()
-            if t_start <= tx_date <= t_end:
-                if tx.transaction_type == 'IN':
-                    total_cash_in += tx.amount
-                elif tx.transaction_type == 'OUT':
-                    total_cash_out += tx.amount
+    total_collected = 0.0
+    
+    range_cash_tx = db.query(CashTransaction).filter(
+        CashTransaction.shopkeeper_id == shopkeeper_id,
+        func.date(CashTransaction.timestamp) >= t_start,
+        func.date(CashTransaction.timestamp) <= t_end
+    ).order_by(CashTransaction.timestamp.asc()).all()
+    
+    opening_txs = [tx for tx in range_cash_tx if tx.transaction_type == 'OPENING']
+    opening_balance = opening_txs[0].amount if opening_txs else 0.0
+    
+    for tx in range_cash_tx:
+        if tx.transaction_type == 'IN':
+            total_cash_in += tx.amount
+        elif tx.transaction_type in ['OUT', 'EXPENSE']:
+            total_cash_out += tx.amount
+        elif tx.transaction_type == 'COLLECTION':
+            total_collected += tx.amount
+            
+    cash_sales = revenue_breakdown.get('Cash', 0.0)
+    net_cash_generated = cash_sales + total_cash_in - total_cash_out
+    expected_drawer_cash = opening_balance + net_cash_generated - total_collected
     
     if shop and shop.role == "Factory":
         writer.writerow(["Product Name", "Bottle Type", "Packaging Type", "Total Quantity Sold", "Bottle Count", "Total Revenue (Rs)"])
@@ -209,14 +240,20 @@ async def export_daily_report(request: Request, shopkeeper_id: int, start_date: 
         writer.writerow(["Total Revenue Summary", f"Rs {total_sales:.2f}"])
         writer.writerow([])
         writer.writerow(["Revenue Breakdown"])
-        writer.writerow(["Cash", f"Rs {revenue_breakdown.get('Cash', 0.0):.2f}"])
+        writer.writerow(["Cash", f"Rs {cash_sales:.2f}"])
         writer.writerow(["UPI", f"Rs {revenue_breakdown.get('UPI', 0.0):.2f}"])
         writer.writerow(["Card", f"Rs {revenue_breakdown.get('Card', 0.0):.2f}"])
         writer.writerow(["Total Revenue (Bills)", f"Rs {revenue_breakdown.get('Total', 0.0):.2f}"])
-        writer.writerow(["Money IN", f"+Rs {total_cash_in:.2f}"])
-        writer.writerow(["Money OUT (Expenses)", f"-Rs {total_cash_out:.2f}"])
-        net_cash = revenue_breakdown.get('Cash', 0.0) + total_cash_in - total_cash_out
-        writer.writerow(["Total After Expense (Cash in Drawer)", f"Rs {net_cash:.2f}"])
+        writer.writerow([])
+        writer.writerow(["Cash Flow & Drawer Summary"])
+        writer.writerow(["Starting Float (Opening Balance)", f"Rs {opening_balance:.2f}"])
+        writer.writerow(["Cash Sales from Bills", f"+Rs {cash_sales:.2f}"])
+        if total_cash_in > 0:
+            writer.writerow(["Other Cash Added (Money IN)", f"+Rs {total_cash_in:.2f}"])
+        writer.writerow(["Shop Expenses (Money OUT)", f"-Rs {total_cash_out:.2f}"])
+        writer.writerow(["Net Cash Generated (Shop Earnings)", f"Rs {net_cash_generated:.2f}"])
+        writer.writerow(["Cash Handover to Owner / Pickup", f"-Rs {total_collected:.2f}"])
+        writer.writerow(["Expected Cash in Drawer", f"Rs {expected_drawer_cash:.2f}"])
         writer.writerow([])
         writer.writerow(["Bottle Counts"])
         for b_type, count in bottle_counts.items():
@@ -236,14 +273,20 @@ async def export_daily_report(request: Request, shopkeeper_id: int, start_date: 
         writer.writerow(["Total Revenue Summary", f"Rs {total_sales:.2f}"])
         writer.writerow([])
         writer.writerow(["Revenue Breakdown"])
-        writer.writerow(["Cash", f"Rs {revenue_breakdown.get('Cash', 0.0):.2f}"])
+        writer.writerow(["Cash", f"Rs {cash_sales:.2f}"])
         writer.writerow(["UPI", f"Rs {revenue_breakdown.get('UPI', 0.0):.2f}"])
         writer.writerow(["Card", f"Rs {revenue_breakdown.get('Card', 0.0):.2f}"])
         writer.writerow(["Total Revenue (Bills)", f"Rs {revenue_breakdown.get('Total', 0.0):.2f}"])
-        writer.writerow(["Money IN", f"+Rs {total_cash_in:.2f}"])
-        writer.writerow(["Money OUT (Expenses)", f"-Rs {total_cash_out:.2f}"])
-        net_cash = revenue_breakdown.get('Cash', 0.0) + total_cash_in - total_cash_out
-        writer.writerow(["Total After Expense (Cash in Drawer)", f"Rs {net_cash:.2f}"])
+        writer.writerow([])
+        writer.writerow(["Cash Flow & Drawer Summary"])
+        writer.writerow(["Starting Float (Opening Balance)", f"Rs {opening_balance:.2f}"])
+        writer.writerow(["Cash Sales from Bills", f"+Rs {cash_sales:.2f}"])
+        if total_cash_in > 0:
+            writer.writerow(["Other Cash Added (Money IN)", f"+Rs {total_cash_in:.2f}"])
+        writer.writerow(["Shop Expenses (Money OUT)", f"-Rs {total_cash_out:.2f}"])
+        writer.writerow(["Net Cash Generated (Shop Earnings)", f"Rs {net_cash_generated:.2f}"])
+        writer.writerow(["Cash Handover to Owner / Pickup", f"-Rs {total_collected:.2f}"])
+        writer.writerow(["Expected Cash in Drawer", f"Rs {expected_drawer_cash:.2f}"])
         
     output.seek(0)
     

@@ -1,5 +1,6 @@
 from datetime import datetime, date, time
 from sqlalchemy import Column, Integer, String, Float, DateTime, ForeignKey, Boolean
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.models.database import Base
@@ -76,4 +77,12 @@ class CashTransaction(Base):
     timestamp = Column(DateTime, default=datetime.now)
 
     shopkeeper = relationship("User")
+
+class Trash(Base):
+    __tablename__ = "trash"
+    id = Column(Integer, primary_key=True, index=True)
+    table_name = Column(String(64), nullable=False)
+    record_id = Column(Integer, nullable=True)
+    deleted_data = Column(JSONB, nullable=False)
+    deleted_at = Column(DateTime, default=datetime.now)
 

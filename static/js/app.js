@@ -1156,10 +1156,12 @@ async function fetchCashData() {
         const data = await response.json();
 
         if (response.ok) {
-            document.getElementById('cash-balance').textContent = `₹${data.balance.toFixed(2)}`;
-            document.getElementById('cash-sales').textContent = `₹${data.cash_sales.toFixed(2)}`;
-            document.getElementById('cash-in').textContent = `+₹${data.total_in.toFixed(2)}`;
-            document.getElementById('cash-out').textContent = `-₹${data.total_out.toFixed(2)}`;
+            if (document.getElementById('cash-balance')) document.getElementById('cash-balance').textContent = `₹${data.balance.toFixed(2)}`;
+            if (document.getElementById('cash-opening')) document.getElementById('cash-opening').textContent = `₹${(data.opening_balance || 0).toFixed(2)}`;
+            if (document.getElementById('cash-sales')) document.getElementById('cash-sales').textContent = `₹${data.cash_sales.toFixed(2)}`;
+            if (document.getElementById('cash-out')) document.getElementById('cash-out').textContent = `-₹${data.total_out.toFixed(2)}`;
+            if (document.getElementById('cash-collection')) document.getElementById('cash-collection').textContent = `-₹${(data.total_collection || 0).toFixed(2)}`;
+            if (document.getElementById('cash-in')) document.getElementById('cash-in').textContent = `+₹${data.total_in.toFixed(2)}`;
 
             const container = document.getElementById('cash-history-container');
             container.innerHTML = '';
@@ -1170,9 +1172,22 @@ async function fetchCashData() {
             }
 
             data.transactions.forEach(t => {
-                const isOut = t.type === 'OUT';
-                const color = isOut ? '#E53E3E' : '#319795';
-                const sign = isOut ? '-' : '+';
+                let typeLabel = 'Money IN';
+                let color = '#319795';
+                let sign = '+';
+                if (t.type === 'OUT' || t.type === 'EXPENSE') {
+                    typeLabel = 'Expense';
+                    color = '#E53E3E';
+                    sign = '-';
+                } else if (t.type === 'COLLECTION') {
+                    typeLabel = 'Handover to Owner';
+                    color = '#DD6B20';
+                    sign = '-';
+                } else if (t.type === 'OPENING') {
+                    typeLabel = 'Opening Balance';
+                    color = '#4A5568';
+                    sign = '+';
+                }
 
                 const txTime = new Date(t.timestamp);
                 const now = new Date();
@@ -1198,7 +1213,7 @@ async function fetchCashData() {
 
                 card.innerHTML = `
                     <div>
-                        <div style="font-weight: 600; font-size: 14px;">${t.type === 'IN' ? 'Money IN' : 'Money OUT'}</div>
+                        <div style="font-weight: 600; font-size: 14px; color: ${color};">${typeLabel}</div>
                         <div style="font-size: 12px; color: #718096;">${escapeHTML(t.description || 'No description')}</div>
                         <div style="font-size: 10px; color: #A0AEC0; margin-top: 4px;">${timeStr}</div>
                     </div>
@@ -1275,7 +1290,7 @@ async function promptOpeningBalance() {
         const shopkeeperId = typeof ACTIVE_SHOPKEEPER_ID !== 'undefined' ? ACTIVE_SHOPKEEPER_ID : '';
         const payload = {
             amount: parseFloat(amount),
-            type: 'IN',
+            type: 'OPENING',
             description: 'Opening Balance',
             shopkeeper_id: shopkeeperId
         };
@@ -1402,12 +1417,12 @@ let pendingProductData = null;
 
 function openProductPopup(id, name, price, maxStock, productType, unit, imagePath) {
     pendingProductData = { id, name, price, maxStock, productType, unit };
-    
+
     document.getElementById('popup-product-name').textContent = name;
     document.getElementById('popup-product-price').textContent = `₹${price.toFixed(2)}`;
     document.getElementById('popup-qty').value = 1;
     document.getElementById('popup-qty').max = maxStock;
-    
+
     const imgEl = document.getElementById('popup-product-image');
     if (imgEl) {
         if (imagePath && imagePath.trim() !== '') {
@@ -1435,25 +1450,25 @@ function closeProductPopup() {
 function adjustPopupQty(amount) {
     const qtyInput = document.getElementById('popup-qty');
     if (!qtyInput) return;
-    
+
     let currentQty = parseFloat(qtyInput.value) || 0;
     let newQty = currentQty + amount;
-    
+
     // Ensure we don't go below 1 (or 0.01 depending on step, but 1 is safe for +/-, users can type decimals if needed)
     if (newQty < 1) newQty = 1;
-    
+
     if (pendingProductData && pendingProductData.maxStock) {
         if (newQty > pendingProductData.maxStock) {
             newQty = pendingProductData.maxStock;
         }
     }
-    
+
     qtyInput.value = newQty;
 }
 
 function confirmAddToCart() {
     if (!pendingProductData) return;
-    
+
     let qty = parseFloat(document.getElementById('popup-qty').value);
     if (isNaN(qty) || qty <= 0) {
         Swal.fire({
@@ -1468,11 +1483,11 @@ function confirmAddToCart() {
     // Note: The existing addToCart usually adds 1, but we need to support adding 'qty'.
     // Let's modify cart directly or call addToCart multiple times. Actually, addToCart adds 1 or updates quantity.
     // Let's add it directly to cart array to be precise with exact quantity.
-    
+
     const { id, name, price, maxStock, productType, unit } = pendingProductData;
     const existingItem = cart.find(i => i.id === id);
     let newQty = existingItem ? existingItem.qty + qty : qty;
-    
+
     if (newQty > maxStock) {
         Swal.fire({
             icon: 'error',

@@ -69,10 +69,12 @@ async def get_cash_transactions(request: Request, shopkeeper_id: int = None, db:
         func.date(Bill.timestamp) == today
     ).scalar() or 0.0
     
+    opening_balance = sum([t.amount for t in transactions if t.transaction_type == "OPENING"])
     total_in = sum([t.amount for t in transactions if t.transaction_type == "IN"])
-    total_out = sum([t.amount for t in transactions if t.transaction_type == "OUT"])
+    total_out = sum([t.amount for t in transactions if t.transaction_type in ["OUT", "EXPENSE"]])
+    total_collection = sum([t.amount for t in transactions if t.transaction_type == "COLLECTION"])
     
-    current_cash_balance = cash_sales + total_in - total_out
+    current_cash_balance = opening_balance + cash_sales + total_in - total_out - total_collection
     
     result = []
     for t in transactions:
@@ -88,9 +90,11 @@ async def get_cash_transactions(request: Request, shopkeeper_id: int = None, db:
         "status": "success", 
         "transactions": result, 
         "balance": current_cash_balance,
+        "opening_balance": opening_balance,
         "cash_sales": cash_sales,
         "total_in": total_in,
-        "total_out": total_out
+        "total_out": total_out,
+        "total_collection": total_collection
     }
 
 @router.post("/api/cash-transactions")
@@ -104,7 +108,11 @@ async def add_cash_transaction(request: Request, data: dict, db: Session = Depen
         target_shopkeeper_id = user.id
         
     amount = float(data.get("amount", 0))
-    transaction_type = data.get("type", "IN")
+    transaction_type = data.get("type", "IN").upper()
+    if transaction_type == "EXPENSE":
+        transaction_type = "OUT"
+    elif transaction_type not in ["IN", "OUT", "OPENING", "COLLECTION"]:
+        transaction_type = "IN"
     description = data.get("description", "")
     
     if amount <= 0:

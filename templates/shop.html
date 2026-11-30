@@ -89,8 +89,9 @@
                     <div class="product-grid">
                         {% for product in products %}
                         {% if product.stock > 0 %}
+                        {% set prod_img = product.image_filename or '' %}
                         <div class="product-card"
-                            onclick="openProductPopup({{ product.id }}, '{{ product.name }}', {{ product.price }}, {{ product.stock }}, '{{ product.product_type }}', '{{ product.unit }}', '{{ product.image_filename or '' }}')"
+                            onclick="openProductPopup(Number('{{ product.id }}'), '{{ product.name }}', Number('{{ product.price }}'), Number('{{ product.stock }}'), '{{ product.product_type }}', '{{ product.unit }}', '{{ prod_img }}')"
                             style="cursor: pointer;">
                             {% if product.image_filename %}
                             <img src="/photos/{{ product.image_filename }}?v=2" alt="{{ product.name }}"
@@ -120,8 +121,8 @@
                             style="position: absolute; top: 10px; left: 10px; background: #E53E3E; color: white; font-size: 10px; font-weight: bold; padding: 4px 8px; border-radius: 4px; z-index: 10;">
                             OUT OF STOCK</div>
                         {% if product.image_filename %}
-                        <img src="/photos/{{ product.image_filename }}?v=2" alt="{{ product.name }}" class="product-image"
-                            style="filter: grayscale(100%);">
+                        <img src="/photos/{{ product.image_filename }}?v=2" alt="{{ product.name }}"
+                            class="product-image" style="filter: grayscale(100%);">
                         {% else %}
                         <div class="product-image"
                             style="display: flex; align-items: center; justify-content: center; color: #A0AEC0; font-size: 12px;">
@@ -198,7 +199,9 @@
                         Add Cash Transaction</h2>
 
                     <div style="margin-bottom: 16px;">
-                        <button type="button" class="btn btn-secondary" style="width: 100%; background-color: #EBF8FF; color: #2B6CB0; border: 1px solid #90CDF4; font-weight: bold; padding: 10px;" onclick="promptOpeningBalance()">
+                        <button type="button" class="btn btn-secondary"
+                            style="width: 100%; background-color: #EBF8FF; color: #2B6CB0; border: 1px solid #90CDF4; font-weight: bold; padding: 10px;"
+                            onclick="promptOpeningBalance()">
                             + Add Opening Balance
                         </button>
                     </div>
@@ -217,8 +220,9 @@
                             Type</label>
                         <select id="cash-type"
                             style="width: 100%; padding: 8px; border: 1px solid #CBD5E0; border-radius: 4px;">
-                            <option value="IN">Money IN (Added Change/Cash)</option>
-                            <option value="OUT">Money OUT (Expense/Withdrawn)</option>
+                            <option value="OUT">Shop Expense (Tea, Supplies, etc.)</option>
+                            <option value="COLLECTION">Cash Handover to Owner / Pickup</option>
+                            <option value="IN">Money IN (Extra Cash Added)</option>
                         </select>
                     </div>
 
@@ -226,7 +230,8 @@
                         <label
                             style="display: block; font-size: 13px; font-weight: 600; color: #4A5568; margin-bottom: 4px;">Description
                             / Reason</label>
-                        <input type="text" id="cash-desc" placeholder="e.g. Bought tea, Added 10rs change"
+                        <input type="text" id="cash-desc"
+                            placeholder="e.g. Bought tea, Store repairs, Owner Prashanth took"
                             style="width: 100%; padding: 8px; border: 1px solid #CBD5E0; border-radius: 4px;">
                     </div>
 
@@ -244,13 +249,17 @@
                             <div style="font-size: 28px; font-weight: 800; color: #2B6CB0;" id="cash-balance">₹0.00
                             </div>
                         </div>
-                        <div style="text-align: right; font-size: 13px; color: #4A5568;">
-                            <div style="margin-bottom: 4px;">Cash Sales Today: <span id="cash-sales"
+                        <div style="text-align: right; font-size: 12px; color: #4A5568;">
+                            <div style="margin-bottom: 3px;">Opening Balance: <span id="cash-opening"
+                                    style="font-weight: bold; color: #4A5568;">₹0.00</span></div>
+                            <div style="margin-bottom: 3px;">Cash Sales Today: <span id="cash-sales"
                                     style="font-weight: bold; color: #38A169;">₹0.00</span></div>
-                            <div style="margin-bottom: 4px;">Money IN: <span id="cash-in"
+                            <div style="margin-bottom: 3px;">Expenses: <span id="cash-out"
+                                    style="font-weight: bold; color: #E53E3E;">-₹0.00</span></div>
+                            <div style="margin-bottom: 3px;">Handover to Owner: <span id="cash-collection"
+                                    style="font-weight: bold; color: #DD6B20;">-₹0.00</span></div>
+                            <div>Other Money IN: <span id="cash-in"
                                     style="font-weight: bold; color: #319795;">+₹0.00</span></div>
-                            <div>Money OUT: <span id="cash-out" style="font-weight: bold; color: #E53E3E;">-₹0.00</span>
-                            </div>
                         </div>
                     </div>
 
@@ -441,7 +450,8 @@
         </div>
     </div>
     <!-- Recent Bills Modal -->
-    <div id="recent-bills-modal" class="modal-overlay" style="align-items: center; justify-content: center; z-index: 1002;">
+    <div id="recent-bills-modal" class="modal-overlay"
+        style="align-items: center; justify-content: center; z-index: 1002;">
         <div class="modal-container" style="max-width: 500px; width: 90%; background: #F7FAFC;">
             <div class="modal-header">
                 <h3>Recent Bills</h3>
@@ -459,30 +469,37 @@
     </div>
 
     <!-- Add Item Modal -->
-    <div id="product-add-modal" class="modal-overlay" style="align-items: center; justify-content: center; z-index: 1002;">
+    <div id="product-add-modal" class="modal-overlay"
+        style="align-items: center; justify-content: center; z-index: 1002;">
         <div class="modal-container" style="max-width: 400px; width: 90%;">
             <div class="modal-header" style="background-color: #EBF8FF;">
                 <h3 style="color: #2B6CB0;">Confirm Item</h3>
                 <button class="close-btn-red" onclick="closeProductPopup()">×</button>
             </div>
             <div class="modal-body" style="text-align: center; padding: 20px;">
-                <h4 id="popup-product-name" style="font-size: 20px; margin-bottom: 8px; color: #2D3748;">Product Name</h4>
+                <h4 id="popup-product-name" style="font-size: 20px; margin-bottom: 8px; color: #2D3748;">Product Name
+                </h4>
                 <div style="color: #4A5568; margin-bottom: 16px;">
                     Price: <span id="popup-product-price" style="font-weight: bold; color: #38A169;">₹0.00</span>
                 </div>
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
                     <label style="font-weight: 600; color: #4A5568;">Quantity:</label>
                     <div style="display: flex; align-items: center; gap: 8px; width: 60%; justify-content: flex-end;">
-                        <button class="btn btn-secondary btn-small" style="padding: 4px 12px; font-size: 18px;" onclick="adjustPopupQty(-1)">-</button>
-                        <input type="number" id="popup-qty" step="any" min="0.01" value="1" style="padding: 8px; border: 1px solid #CBD5E0; border-radius: 4px; width: 70px; text-align: center; font-weight: 600; font-size: 16px;">
-                        <button class="btn btn-secondary btn-small" style="padding: 4px 12px; font-size: 18px;" onclick="adjustPopupQty(1)">+</button>
+                        <button class="btn btn-secondary btn-small" style="padding: 4px 12px; font-size: 18px;"
+                            onclick="adjustPopupQty(-1)">-</button>
+                        <input type="number" id="popup-qty" step="any" min="0.01" value="1"
+                            style="padding: 8px; border: 1px solid #CBD5E0; border-radius: 4px; width: 70px; text-align: center; font-weight: 600; font-size: 16px;">
+                        <button class="btn btn-secondary btn-small" style="padding: 4px 12px; font-size: 18px;"
+                            onclick="adjustPopupQty(1)">+</button>
                     </div>
                 </div>
                 <p style="font-size: 14px; color: #718096; margin-bottom: 20px;">
                     This item will be added to the current bill.
                 </p>
-                
-                <button id="popup-add-btn" class="btn" style="width: 100%; font-size: 16px; padding: 12px; background-color: #3182CE;" onclick="confirmAddToCart()">
+
+                <button id="popup-add-btn" class="btn"
+                    style="width: 100%; font-size: 16px; padding: 12px; background-color: #3182CE;"
+                    onclick="confirmAddToCart()">
                     Add to Cart
                 </button>
             </div>
@@ -490,4 +507,5 @@
     </div>
 
 </body>
+
 </html>
