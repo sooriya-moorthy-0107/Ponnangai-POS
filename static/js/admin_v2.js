@@ -58,67 +58,73 @@ function escapeHTML(str) {
 
         function setReportMode(mode) {
             reportMode = mode;
-            const buttons = {
-                'today': document.getElementById('btn-report-today'),
-                'week': document.getElementById('btn-report-week'),
-                'month': document.getElementById('btn-report-month'),
-                'range': document.getElementById('btn-report-range')
-            };
-
-            for (const [key, btn] of Object.entries(buttons)) {
-                if (!btn) continue;
-                if (key === mode) {
-                    btn.style.background = 'var(--primary)';
-                    btn.style.color = 'white';
-                    btn.className = 'btn';
-                } else {
-                    btn.style.background = '';
-                    btn.style.color = '';
-                    btn.className = 'btn btn-secondary';
-                }
-            }
-
-            const todayContainer = document.getElementById('report-date-today-container');
-            const rangeContainer = document.getElementById('report-date-range-container');
-            const periodLabel = document.getElementById('report-period-label');
-
             if (mode === 'today') {
-                if (todayContainer) todayContainer.style.display = 'block';
-                if (rangeContainer) rangeContainer.style.display = 'none';
-                if (periodLabel) periodLabel.innerText = '';
-            } else if (mode === 'week') {
-                if (todayContainer) todayContainer.style.display = 'none';
-                if (rangeContainer) rangeContainer.style.display = 'flex';
-                const weekRange = getWeekDateRange();
-                const startDateEl = document.getElementById('report-start-date');
-                const endDateEl = document.getElementById('report-end-date');
-                if (startDateEl) startDateEl.value = weekRange.start;
-                if (endDateEl) endDateEl.value = weekRange.end;
-                if (periodLabel) periodLabel.innerText = '(Current Week: Mon - Today)';
-            } else if (mode === 'month') {
-                if (todayContainer) todayContainer.style.display = 'none';
-                if (rangeContainer) rangeContainer.style.display = 'flex';
-                const monthRange = getMonthDateRange();
-                const startDateEl = document.getElementById('report-start-date');
-                const endDateEl = document.getElementById('report-end-date');
-                if (startDateEl) startDateEl.value = monthRange.start;
-                if (endDateEl) endDateEl.value = monthRange.end;
-                if (periodLabel) periodLabel.innerText = '(Current Month: 1st - Today)';
+                document.getElementById('btn-report-today').style.background = 'var(--primary)';
+                document.getElementById('btn-report-today').style.color = 'white';
+                document.getElementById('btn-report-today').className = 'btn';
+                document.getElementById('btn-report-range').className = 'btn btn-secondary';
+                document.getElementById('btn-report-range').style.background = '';
+                document.getElementById('btn-report-range').style.color = '';
+
+                document.getElementById('report-date-today-container').style.display = 'block';
+                document.getElementById('report-date-range-container').style.display = 'none';
             } else {
-                if (todayContainer) todayContainer.style.display = 'none';
-                if (rangeContainer) rangeContainer.style.display = 'flex';
-                if (periodLabel) periodLabel.innerText = '(Custom Range)';
+                document.getElementById('btn-report-range').style.background = 'var(--primary)';
+                document.getElementById('btn-report-range').style.color = 'white';
+                document.getElementById('btn-report-range').className = 'btn';
+                document.getElementById('btn-report-today').className = 'btn btn-secondary';
+                document.getElementById('btn-report-today').style.background = '';
+                document.getElementById('btn-report-today').style.color = '';
+
+                document.getElementById('report-date-today-container').style.display = 'none';
+                document.getElementById('report-date-range-container').style.display = 'flex';
+            }
+        }
+
+        let expenseReportMode = 'today';
+
+        function setExpenseReportMode(mode) {
+            expenseReportMode = mode;
+            if (mode === 'today') {
+                document.getElementById('btn-expense-today').style.background = 'var(--primary)';
+                document.getElementById('btn-expense-today').style.color = 'white';
+                document.getElementById('btn-expense-today').className = 'btn';
+                document.getElementById('btn-expense-range').className = 'btn btn-secondary';
+                document.getElementById('btn-expense-range').style.background = '';
+                document.getElementById('btn-expense-range').style.color = '';
+
+                document.getElementById('expense-date-today-container').style.display = 'block';
+                document.getElementById('expense-date-range-container').style.display = 'none';
+            } else {
+                document.getElementById('btn-expense-range').style.background = 'var(--primary)';
+                document.getElementById('btn-expense-range').style.color = 'white';
+                document.getElementById('btn-expense-range').className = 'btn';
+                document.getElementById('btn-expense-today').className = 'btn btn-secondary';
+                document.getElementById('btn-expense-today').style.background = '';
+                document.getElementById('btn-expense-today').style.color = '';
+
+                document.getElementById('expense-date-today-container').style.display = 'none';
+                document.getElementById('expense-date-range-container').style.display = 'flex';
             }
         }
 
         document.addEventListener('DOMContentLoaded', () => {
             const todayStr = getTodayDate();
+            // Sales report dates
             const dateInput = document.getElementById('report-date-today');
             if (dateInput) dateInput.value = todayStr;
             const startDate = document.getElementById('report-start-date');
             if (startDate) startDate.value = todayStr;
             const endDate = document.getElementById('report-end-date');
             if (endDate) endDate.value = todayStr;
+
+            // Expense report dates
+            const expDateInput = document.getElementById('expense-date-today');
+            if (expDateInput) expDateInput.value = todayStr;
+            const expStartDate = document.getElementById('expense-start-date');
+            if (expStartDate) expStartDate.value = todayStr;
+            const expEndDate = document.getElementById('expense-end-date');
+            if (expEndDate) expEndDate.value = todayStr;
 
             // Restore active shop table in inventory tab
             try {
@@ -144,6 +150,21 @@ function escapeHTML(str) {
             }
         }
 
+        function getExpenseReportDates() {
+            if (expenseReportMode === 'today') {
+                const dateEl = document.getElementById('expense-date-today');
+                const d = (dateEl && dateEl.value) ? dateEl.value : getTodayDate();
+                return { start: d, end: d };
+            } else {
+                const sEl = document.getElementById('expense-start-date');
+                const eEl = document.getElementById('expense-end-date');
+                return {
+                    start: (sEl && sEl.value) ? sEl.value : getTodayDate(),
+                    end: (eEl && eEl.value) ? eEl.value : getTodayDate()
+                };
+            }
+        }
+
         let isFetchingDailyReport = false;
         async function fetchDailyReport() {
             if (isFetchingDailyReport) return;
@@ -156,7 +177,7 @@ function escapeHTML(str) {
                 return;
             }
 
-            const btn = document.getElementById('btn-generate-report');
+            const btn = document.getElementById('btn-generate-report') || document.querySelector('button[onclick="fetchDailyReport()"]');
             const originalBtnHtml = btn ? btn.innerHTML : 'Generate Report';
 
             try {
@@ -177,67 +198,26 @@ function escapeHTML(str) {
                 }
 
                 if (res.ok && data) {
-                    const hasSales = data.data && data.data.length > 0;
-                    const hasExpenses = data.expense_transactions && data.expense_transactions.length > 0;
-
-                    if (!hasSales && !hasExpenses) {
+                    if (!data.data || data.data.length === 0) {
                         document.getElementById('report-results').style.display = 'none';
                         document.getElementById('report-empty').style.display = 'block';
                     } else {
                         document.getElementById('report-empty').style.display = 'none';
                         document.getElementById('report-results').style.display = 'block';
 
-                        // 1. KPI Financial Highlights Cards
-                        const kpiCards = document.getElementById('report-kpi-cards');
-                        if (kpiCards) {
-                            const totalRev = Number(data.total_revenue || 0);
-                            const totalExp = Number(data.total_expenses || 0);
-                            const netProfit = Number(data.net_profit || (totalRev - totalExp));
-                            const drawerCash = Number(data.expected_drawer_cash || 0);
-                            const expCount = (data.expense_transactions || []).length;
-
-                            kpiCards.innerHTML = `
-                                <div style="background: #EBF8FF; border: 1px solid #BEE3F8; border-radius: 8px; padding: 14px;">
-                                    <div style="font-size: 11px; font-weight: 700; color: #2B6CB0; text-transform: uppercase; letter-spacing: 0.5px;">Total Sales Revenue</div>
-                                    <div style="font-size: 22px; font-weight: bold; color: #2B6CB0; margin-top: 4px;">₹${totalRev.toFixed(2)}</div>
-                                    <div style="font-size: 11px; color: #4A5568; margin-top: 2px;">Cash, UPI & Card sales</div>
-                                </div>
-                                <div style="background: #FFF5F5; border: 1px solid #FED7D7; border-radius: 8px; padding: 14px;">
-                                    <div style="font-size: 11px; font-weight: 700; color: #C53030; text-transform: uppercase; letter-spacing: 0.5px;">Total Shop Expenses</div>
-                                    <div style="font-size: 22px; font-weight: bold; color: #C53030; margin-top: 4px;">₹${totalExp.toFixed(2)}</div>
-                                    <div style="font-size: 11px; color: #4A5568; margin-top: 2px;">${expCount} recorded expense${expCount === 1 ? '' : 's'}</div>
-                                </div>
-                                <div style="background: ${netProfit >= 0 ? '#F0FFF4' : '#FFF5F5'}; border: 1px solid ${netProfit >= 0 ? '#C6F6D5' : '#FED7D7'}; border-radius: 8px; padding: 14px;">
-                                    <div style="font-size: 11px; font-weight: 700; color: ${netProfit >= 0 ? '#276749' : '#C53030'}; text-transform: uppercase; letter-spacing: 0.5px;">Net Profit / Balance</div>
-                                    <div style="font-size: 22px; font-weight: bold; color: ${netProfit >= 0 ? '#276749' : '#C53030'}; margin-top: 4px;">₹${netProfit.toFixed(2)}</div>
-                                    <div style="font-size: 11px; color: #4A5568; margin-top: 2px;">Sales Revenue minus Expenses</div>
-                                </div>
-                                <div style="background: #F7FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 14px;">
-                                    <div style="font-size: 11px; font-weight: 700; color: #4A5568; text-transform: uppercase; letter-spacing: 0.5px;">Expected Drawer Cash</div>
-                                    <div style="font-size: 22px; font-weight: bold; color: #2D3748; margin-top: 4px;">₹${drawerCash.toFixed(2)}</div>
-                                    <div style="font-size: 11px; color: #718096; margin-top: 2px;">Drawer float after handovers</div>
-                                </div>
-                            `;
-                        }
-
-                        // 2. Top Revenue & Breakdown Bar
+                        // Top Revenue
                         if (data.revenue_breakdown) {
                             document.getElementById('report-top-revenue').innerHTML = `
-                                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-                                    <div>
-                                        <span style="font-weight: bold; font-size: 15px;">Shop: ${escapeHTML(data.shop_name || 'Selected Shop')}</span>
-                                        <span style="font-size: 12px; color: #4A5568; margin-left: 8px;">(${dates.start} to ${dates.end})</span>
-                                    </div>
-                                    <div style="font-size: 13px; font-weight: normal; color: #4A5568;">
-                                        <span style="margin-left: 12px;">Cash: <strong>₹${Number(data.revenue_breakdown.Cash || 0).toFixed(2)}</strong></span>
-                                        <span style="margin-left: 12px;">UPI: <strong>₹${Number(data.revenue_breakdown.UPI || 0).toFixed(2)}</strong></span>
-                                        <span style="margin-left: 12px;">Card: <strong>₹${Number(data.revenue_breakdown.Card || 0).toFixed(2)}</strong></span>
-                                    </div>
+                                <div>Total Sales Revenue: <strong>₹${Number(data.total_revenue || 0).toFixed(2)}</strong></div>
+                                <div style="font-size: 13px; font-weight: normal; margin-top: 4px; color: #4A5568;">
+                                    Cash: <strong>₹${Number(data.revenue_breakdown.Cash || 0).toFixed(2)}</strong> | 
+                                    UPI: <strong>₹${Number(data.revenue_breakdown.UPI || 0).toFixed(2)}</strong> | 
+                                    Card: <strong>₹${Number(data.revenue_breakdown.Card || 0).toFixed(2)}</strong>
                                 </div>
                             `;
                         }
 
-                        // 3. Product Sales Table
+                        // Product Sales Table
                         const tbody = document.getElementById('report-table-body');
                         const thead = document.querySelector('#report-table thead tr');
                         tbody.innerHTML = '';
@@ -250,180 +230,31 @@ function escapeHTML(str) {
                             <th style="text-align: right;">Total Revenue (Rs)</th>
                         `;
 
-                        if (hasSales) {
-                            let totalRev = 0;
-                            data.data.forEach(row => {
-                                totalRev += row.total_revenue;
-                                const tr = document.createElement('tr');
-                                tr.innerHTML = `
-                                    <td><strong>${escapeHTML(row.product)}</strong></td>
-                                    <td>${row.bottle_type !== 'N/A' ? escapeHTML(row.bottle_type) : '<span style="color:#A0AEC0;">-</span>'}</td>
-                                    <td>
-                                        <span style="font-size: 11px; padding: 2px 6px; border-radius: 4px; font-weight: bold; text-transform: uppercase; ${row.packaging === 'bottle' ? 'background: #EBF8FF; color: #2B6CB0;' : 'background: #EDF2F7; color: #4A5568;'}">
-                                            ${escapeHTML(row.packaging)}
-                                        </span>
-                                    </td>
-                                    <td style="text-align: right; font-weight: 600;">${row.total_quantity.toFixed(2)}</td>
-                                    <td style="text-align: right; color: var(--primary); font-weight: bold;">₹${row.total_revenue.toFixed(2)}</td>
-                                `;
-                                tbody.appendChild(tr);
-                            });
-
-                            const sumRow = document.createElement('tr');
-                            sumRow.style.backgroundColor = '#EBF8FF';
-                            sumRow.innerHTML = `
-                                <td colspan="4" style="text-align: right; font-weight: bold; color: #2B6CB0;">Total Sales Revenue:</td>
-                                <td style="text-align: right; font-weight: bold; color: var(--primary);">₹${totalRev.toFixed(2)}</td>
+                        data.data.forEach(row => {
+                            const tr = document.createElement('tr');
+                            tr.innerHTML = `
+                                <td><strong>${escapeHTML(row.product)}</strong></td>
+                                <td>${row.bottle_type !== 'N/A' ? escapeHTML(row.bottle_type) : '-'}</td>
+                                <td>${escapeHTML(row.packaging)}</td>
+                                <td style="text-align: right;">${row.total_quantity.toFixed(2)}</td>
+                                <td style="text-align: right;">₹${row.total_revenue.toFixed(2)}</td>
                             `;
-                            tbody.appendChild(sumRow);
-                        } else {
-                            tbody.innerHTML = `
-                                <tr style="background-color: #F7FAFC;">
-                                    <td colspan="5" style="text-align: center; color: #718096; padding: 16px;">No product sales recorded in this period.</td>
-                                </tr>
-                            `;
-                        }
-
-                        // Cash Drawer Reconciliation rows in Sales Table
-                        if (data.revenue_breakdown) {
-                            const cashSales = Number(data.revenue_breakdown.Cash || 0);
-                            const openingBal = Number(data.opening_balance || 0);
-                            const totalExp = Number(data.total_cash_out || 0);
-                            const totalColl = Number(data.total_collected || 0);
-                            const otherIn = Number(data.total_cash_in || 0);
-                            const netGen = (typeof data.net_cash_generated !== 'undefined') ? Number(data.net_cash_generated) : (cashSales + otherIn - totalExp);
-                            const drawerCash = (typeof data.expected_drawer_cash !== 'undefined') ? Number(data.expected_drawer_cash) : (openingBal + netGen - totalColl);
-
-                            let breakDownHtml = `
-                                <tr style="background-color: #F7FAFC;"><td colspan="4" style="text-align: right; color: #4A5568;">Cash Sales:</td><td style="text-align: right;">₹${cashSales.toFixed(2)}</td></tr>
-                                <tr style="background-color: #F7FAFC;"><td colspan="4" style="text-align: right; color: #4A5568;">UPI Sales:</td><td style="text-align: right;">₹${Number(data.revenue_breakdown.UPI || 0).toFixed(2)}</td></tr>
-                                <tr style="background-color: #F7FAFC;"><td colspan="4" style="text-align: right; color: #4A5568;">Card Sales:</td><td style="text-align: right;">₹${Number(data.revenue_breakdown.Card || 0).toFixed(2)}</td></tr>
-                                <tr style="background-color: #FFF5F5;"><td colspan="4" style="text-align: right; color: #C53030; font-weight: 600;">Shop Expenses (Cash OUT):</td><td style="text-align: right; color: #C53030; font-weight: 600;">-₹${totalExp.toFixed(2)}</td></tr>
-                            `;
-                            if (otherIn > 0) {
-                                breakDownHtml += `<tr style="background-color: #F7FAFC;"><td colspan="4" style="text-align: right; color: #319795;">Other Money IN:</td><td style="text-align: right; color: #319795;">+₹${otherIn.toFixed(2)}</td></tr>`;
-                            }
-                            breakDownHtml += `
-                                <tr style="background-color: #EBF8FF;"><td colspan="4" style="text-align: right; font-weight: bold; color: #2B6CB0;">Net Cash Generated (Drawer):</td><td style="text-align: right; font-weight: bold; color: #2B6CB0;">₹${netGen.toFixed(2)}</td></tr>
-                            `;
-                            if (totalColl > 0) {
-                                breakDownHtml += `
-                                    <tr style="background-color: #FFFAF0;"><td colspan="4" style="text-align: right; font-weight: 600; color: #DD6B20;">Cash Handover to Owner / Pickup:</td><td style="text-align: right; font-weight: 600; color: #DD6B20;">-₹${totalColl.toFixed(2)}</td></tr>
-                                `;
-                            }
-                            if (openingBal > 0) {
-                                breakDownHtml += `
-                                    <tr style="background-color: #F7FAFC;"><td colspan="4" style="text-align: right; color: #718096;">Starting Float (Opening Balance):</td><td style="text-align: right; color: #718096;">+₹${openingBal.toFixed(2)}</td></tr>
-                                `;
-                            }
-                            breakDownHtml += `
-                                <tr style="background-color: #F0FFF4;"><td colspan="4" style="text-align: right; font-weight: bold; color: #2F855A; font-size: 15px;">Expected Cash in Drawer:</td><td style="text-align: right; font-weight: bold; color: #2F855A; font-size: 15px;">₹${drawerCash.toFixed(2)}</td></tr>
-                            `;
-                            tbody.insertAdjacentHTML('beforeend', breakDownHtml);
-                        }
+                            tbody.appendChild(tr);
+                        });
 
                         // Bottle Counts
                         const bottleCountsDiv = document.getElementById('report-bottle-counts');
-                        if (bottleCountsDiv) {
-                            let bcHtml = '<strong>Bottle Counts:</strong> ';
-                            let hasBottles = false;
-                            if (data.bottle_counts) {
-                                for (const [type, count] of Object.entries(data.bottle_counts)) {
-                                    if (count > 0) {
-                                        bcHtml += `<span style="margin-left: 8px; padding: 2px 8px; background: #CBD5E0; border-radius: 12px; font-size: 12px;">${escapeHTML(type)} = ${count}</span>`;
-                                        hasBottles = true;
-                                    }
+                        let bcHtml = '<strong>Bottle Counts:</strong> ';
+                        let hasBottles = false;
+                        if (data.bottle_counts) {
+                            for (const [type, count] of Object.entries(data.bottle_counts)) {
+                                if (count > 0) {
+                                    bcHtml += `<span style="margin-left: 8px; padding: 2px 8px; background: #CBD5E0; border-radius: 12px; font-size: 12px;">${escapeHTML(type)} = ${count}</span>`;
+                                    hasBottles = true;
                                 }
                             }
-                            bottleCountsDiv.innerHTML = hasBottles ? bcHtml : '';
                         }
-
-                        // 4. Daily Expense Log & Breakdown Section
-                        const expBadge = document.getElementById('expense-count-badge');
-                        const expTotalDisplay = document.getElementById('expense-total-display');
-                        const totalExp = Number(data.total_expenses || 0);
-                        const expList = data.expense_transactions || [];
-                        const dailyExpSummary = data.daily_expense_summary || [];
-
-                        if (expBadge) {
-                            expBadge.innerText = `${expList.length} Entr${expList.length === 1 ? 'y' : 'ies'}`;
-                        }
-                        if (expTotalDisplay) {
-                            expTotalDisplay.innerHTML = `Total Expenses: <span style="color:#C53030;">₹${totalExp.toFixed(2)}</span>`;
-                        }
-
-                        // Day-by-day summary table
-                        const dailySummaryContainer = document.getElementById('daily-expense-summary-container');
-                        const dailySummaryTbody = document.getElementById('daily-expense-summary-tbody');
-                        if (dailySummaryContainer && dailySummaryTbody) {
-                            if (dailyExpSummary.length > 0) {
-                                dailySummaryContainer.style.display = 'block';
-                                dailySummaryTbody.innerHTML = '';
-                                dailyExpSummary.forEach(day => {
-                                    const tr = document.createElement('tr');
-                                    const reasonsStr = day.reasons && day.reasons.length > 0 ? day.reasons.join(', ') : '-';
-                                    tr.innerHTML = `
-                                        <td><strong>${escapeHTML(day.formatted_date || day.date)}</strong></td>
-                                        <td><span style="color: #4A5568; font-size: 12px;">${escapeHTML(day.day_name || '')}</span></td>
-                                        <td style="text-align: center;"><span style="background: #EDF2F7; padding: 2px 6px; border-radius: 10px; font-size: 11px; font-weight: 600;">${day.count}</span></td>
-                                        <td style="color: #4A5568; font-size: 13px;">${escapeHTML(reasonsStr)}</td>
-                                        <td style="text-align: right; color: #C53030; font-weight: 600;">₹${Number(day.total_amount || 0).toFixed(2)}</td>
-                                    `;
-                                    dailySummaryTbody.appendChild(tr);
-                                });
-
-                                const sumDayRow = document.createElement('tr');
-                                sumDayRow.style.backgroundColor = '#FFF5F5';
-                                sumDayRow.style.fontWeight = 'bold';
-                                sumDayRow.innerHTML = `
-                                    <td colspan="4" style="text-align: right; color: #C53030;">Total Daily Expenses:</td>
-                                    <td style="text-align: right; color: #C53030; font-size: 15px;">₹${totalExp.toFixed(2)}</td>
-                                `;
-                                dailySummaryTbody.appendChild(sumDayRow);
-                            } else {
-                                dailySummaryContainer.style.display = 'none';
-                            }
-                        }
-
-                        // Itemized transactions table
-                        const itemizedTbody = document.getElementById('itemized-expense-tbody');
-                        if (itemizedTbody) {
-                            itemizedTbody.innerHTML = '';
-                            if (expList.length > 0) {
-                                expList.forEach(exp => {
-                                    const tr = document.createElement('tr');
-                                    tr.innerHTML = `
-                                        <td>
-                                            <strong>${escapeHTML(exp.formatted_date || exp.date)}</strong>
-                                            <span style="font-size: 11px; color: #718096; margin-left: 6px;">${escapeHTML(exp.time)}</span>
-                                        </td>
-                                        <td>
-                                            <span style="font-size: 12px; background: #EDF2F7; padding: 2px 6px; border-radius: 4px; font-weight: 500;">
-                                                ${escapeHTML(exp.shop_name)}
-                                            </span>
-                                        </td>
-                                        <td style="color: #2D3748;">${escapeHTML(exp.reason)}</td>
-                                        <td style="text-align: right; color: #C53030; font-weight: 600;">₹${Number(exp.amount || 0).toFixed(2)}</td>
-                                    `;
-                                    itemizedTbody.appendChild(tr);
-                                });
-
-                                const itemSumRow = document.createElement('tr');
-                                itemSumRow.style.backgroundColor = '#FFF5F5';
-                                itemSumRow.style.fontWeight = 'bold';
-                                itemSumRow.innerHTML = `
-                                    <td colspan="3" style="text-align: right; color: #C53030;">Total Expenses:</td>
-                                    <td style="text-align: right; color: #C53030; font-size: 15px;">₹${totalExp.toFixed(2)}</td>
-                                `;
-                                itemizedTbody.appendChild(itemSumRow);
-                            } else {
-                                itemizedTbody.innerHTML = `
-                                    <tr style="background-color: #F7FAFC;">
-                                        <td colspan="4" style="text-align: center; color: #718096; padding: 16px;">No shop expenses recorded for this period.</td>
-                                    </tr>
-                                `;
-                            }
-                        }
+                        bottleCountsDiv.innerHTML = hasBottles ? bcHtml : '';
                     }
                 } else {
                     const errMsg = (data && data.detail) ? data.detail : (res.status === 408 ? "Server request timed out. Please try again." : `Error generating report (${res.status})`);
@@ -451,6 +282,111 @@ function escapeHTML(str) {
                 return;
             }
             window.location.href = `/api/reports/daily/export?shopkeeper_id=${shopId}&start_date=${dates.start}&end_date=${dates.end}`;
+        }
+
+        let isFetchingExpenseReport = false;
+        async function fetchExpenseReport() {
+            if (isFetchingExpenseReport) return;
+
+            const shopId = document.getElementById('expense-shop').value;
+            const dates = getExpenseReportDates();
+
+            if (!shopId || !dates.start || !dates.end) {
+                await Swal.fire("Please select a shop and ensure dates are valid.");
+                return;
+            }
+
+            const btn = document.getElementById('btn-generate-expense-report') || document.querySelector('button[onclick="fetchExpenseReport()"]');
+            const originalBtnHtml = btn ? btn.innerHTML : 'Generate Report';
+
+            try {
+                isFetchingExpenseReport = true;
+                if (btn) {
+                    btn.disabled = true;
+                    btn.style.opacity = '0.7';
+                    btn.style.cursor = 'not-allowed';
+                    btn.innerHTML = `<span style="display:inline-block; width:12px; height:12px; border:2px solid #fff; border-top-color:transparent; border-radius:50%; animation: spin 0.8s linear infinite; vertical-align:middle; margin-right:6px;"></span> Generating...`;
+                }
+
+                const res = await fetch(`/api/reports/expenses?shopkeeper_id=${shopId}&start_date=${dates.start}&end_date=${dates.end}`);
+                let data = null;
+                try {
+                    data = await res.json();
+                } catch (e) {
+                    data = null;
+                }
+
+                if (res.ok && data) {
+                    if (!data.data || data.data.length === 0) {
+                        document.getElementById('expense-results').style.display = 'none';
+                        document.getElementById('expense-empty').style.display = 'block';
+                    } else {
+                        document.getElementById('expense-empty').style.display = 'none';
+                        document.getElementById('expense-results').style.display = 'block';
+
+                        // Top Summary
+                        const totalExp = Number(data.total_expenses || 0);
+                        const count = data.count || data.data.length;
+                        document.getElementById('expense-top-summary').innerHTML = `
+                            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                                <div>Total Expenses: <strong>₹${totalExp.toFixed(2)}</strong></div>
+                                <div style="font-size: 13px; font-weight: normal; color: #742A2A;">
+                                    Shop: <strong>${escapeHTML(data.shop_name || 'Selected Shop')}</strong> | Total Entries: <strong>${count}</strong>
+                                </div>
+                            </div>
+                        `;
+
+                        // Expense Table
+                        const tbody = document.getElementById('expense-table-body');
+                        tbody.innerHTML = '';
+
+                        data.data.forEach(row => {
+                            const tr = document.createElement('tr');
+                            tr.innerHTML = `
+                                <td>${escapeHTML(row.datetime || (row.formatted_date + ' ' + row.time))}</td>
+                                <td>${escapeHTML(row.shop_name)}</td>
+                                <td>${escapeHTML(row.reason)}</td>
+                                <td style="text-align: right; font-weight: 600; color: #C53030;">₹${Number(row.amount).toFixed(2)}</td>
+                            `;
+                            tbody.appendChild(tr);
+                        });
+
+                        // Summary row
+                        const sumRow = document.createElement('tr');
+                        sumRow.style.backgroundColor = '#FFF5F5';
+                        sumRow.style.fontWeight = 'bold';
+                        sumRow.innerHTML = `
+                            <td colspan="3" style="text-align: right; color: #C53030;">Total Expenses:</td>
+                            <td style="text-align: right; color: #C53030; font-size: 15px;">₹${totalExp.toFixed(2)}</td>
+                        `;
+                        tbody.appendChild(sumRow);
+                    }
+                } else {
+                    const errMsg = (data && data.detail) ? data.detail : (res.status === 408 ? "Server request timed out. Please try again." : `Error generating expense report (${res.status})`);
+                    await Swal.fire("Report Error", errMsg, "error");
+                }
+            } catch (err) {
+                console.error("Expense report fetch error:", err);
+                await Swal.fire("Network error", "Unable to fetch expense report. Please check your connection and try again.", "error");
+            } finally {
+                isFetchingExpenseReport = false;
+                if (btn) {
+                    btn.disabled = false;
+                    btn.style.opacity = '1';
+                    btn.style.cursor = 'pointer';
+                    btn.innerHTML = originalBtnHtml;
+                }
+            }
+        }
+
+        async function exportExpenseReport() {
+            const shopId = document.getElementById('expense-shop').value;
+            const dates = getExpenseReportDates();
+            if (!shopId || !dates.start || !dates.end) {
+                await Swal.fire("Please select a shop and valid dates.");
+                return;
+            }
+            window.location.href = `/api/reports/expenses/export?shopkeeper_id=${shopId}&start_date=${dates.start}&end_date=${dates.end}`;
         }
 
         async function resetSystem() {
@@ -1130,12 +1066,7 @@ function closeModal(modalId) {
     }
 }
 
-let currentExpenseShopId = null;
-let currentExpenseShopName = null;
-
 async function viewShopExpensesToday(shopId, shopName) {
-    currentExpenseShopId = shopId;
-    currentExpenseShopName = shopName;
     document.getElementById('expense-shop-name').innerText = shopName;
     const container = document.getElementById('expense-list-container');
     container.innerHTML = '<div style="text-align: center; padding: 20px; color: #718096;">Loading...</div>';
@@ -1178,24 +1109,6 @@ async function viewShopExpensesToday(shopId, shopName) {
     } catch (err) {
         container.innerHTML = `<div style="text-align: center; padding: 20px; color: #E53E3E;">Network error while fetching.</div>`;
     }
-}
-
-function quickViewExpenseReport(shopId, mode = 'today') {
-    const shopSelect = document.getElementById('report-shop');
-    if (shopSelect) {
-        shopSelect.value = shopId || 'all';
-    }
-    setReportMode(mode);
-    const reportSection = document.getElementById('report-shop');
-    if (reportSection) {
-        reportSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-    fetchDailyReport();
-}
-
-function openReportForShopFromModal() {
-    closeModal('shop-expenses-modal');
-    quickViewExpenseReport(currentExpenseShopId || 'all', 'today');
 }
 
 // Close modals when clicking outside or pressing ESC

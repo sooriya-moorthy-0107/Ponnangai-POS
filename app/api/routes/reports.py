@@ -299,7 +299,7 @@ async def export_daily_report(request: Request, shopkeeper_id: str, start_date: 
 
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(["Sales & Expense Report"])
+    writer.writerow(["Daily Sales Report"])
     writer.writerow(["Shop:", shop_name])
     writer.writerow(["Date Range:", f"{t_start.strftime('%Y-%m-%d')} to {t_end.strftime('%Y-%m-%d')}"])
     writer.writerow([])
@@ -325,13 +325,11 @@ async def export_daily_report(request: Request, shopkeeper_id: str, start_date: 
     opening_txs = [tx for tx in range_cash_tx if tx.transaction_type == 'OPENING']
     opening_balance = opening_txs[0].amount if opening_txs else 0.0
     
-    expense_txs = []
     for tx in range_cash_tx:
         if tx.transaction_type == 'IN':
             total_cash_in += tx.amount
         elif tx.transaction_type in ['OUT', 'EXPENSE']:
             total_cash_out += tx.amount
-            expense_txs.append(tx)
         elif tx.transaction_type == 'COLLECTION':
             total_collected += tx.amount
             
@@ -341,43 +339,7 @@ async def export_daily_report(request: Request, shopkeeper_id: str, start_date: 
 
     total_revenue = round(revenue_breakdown.get('Total', 0.0), 2)
     total_expenses = round(total_cash_out, 2)
-    net_profit = round(total_revenue - total_expenses, 2)
     
-    # Detailed expense list
-    expense_transactions = []
-    for tx in reversed(expense_txs):
-        sk_name = tx.shopkeeper.username if tx.shopkeeper else f"Shop #{tx.shopkeeper_id}"
-        expense_transactions.append({
-            "date": tx.timestamp.strftime("%Y-%m-%d"),
-            "time": format_ist_time(tx.timestamp),
-            "shop_name": sk_name,
-            "reason": tx.description or "General Expense",
-            "amount": round(float(tx.amount), 2)
-        })
-
-    # Group daily expenses
-    daily_expense_dict = {}
-    for tx in expense_txs:
-        date_str = tx.timestamp.strftime("%Y-%m-%d")
-        if date_str not in daily_expense_dict:
-            daily_expense_dict[date_str] = {
-                "date": date_str,
-                "day_name": tx.timestamp.strftime("%A"),
-                "total_amount": 0.0,
-                "count": 0,
-                "reasons": []
-            }
-        daily_expense_dict[date_str]["total_amount"] += float(tx.amount)
-        daily_expense_dict[date_str]["count"] += 1
-        reason_clean = (tx.description or "").strip()
-        if reason_clean and reason_clean not in daily_expense_dict[date_str]["reasons"]:
-            daily_expense_dict[date_str]["reasons"].append(reason_clean)
-
-    daily_expense_summary = list(daily_expense_dict.values())
-    daily_expense_summary.sort(key=lambda x: x["date"])
-    for d in daily_expense_summary:
-        d["total_amount"] = round(d["total_amount"], 2)
-
     # 1. Product Sales Section
     if shop and shop.role == "Factory":
         writer.writerow(["Product Name", "Bottle Type", "Packaging Type", "Total Quantity Sold", "Bottle Count", "Total Revenue (Rs)"])
@@ -401,20 +363,13 @@ async def export_daily_report(request: Request, shopkeeper_id: str, start_date: 
     writer.writerow([])
     # 2. Revenue Breakdown
     writer.writerow(["Revenue Breakdown"])
-    writer.writerow(["Cash Sales", f"Rs {cash_sales:.2f}"])
-    writer.writerow(["UPI Sales", f"Rs {revenue_breakdown.get('UPI', 0.0):.2f}"])
-    writer.writerow(["Card Sales", f"Rs {revenue_breakdown.get('Card', 0.0):.2f}"])
+    writer.writerow(["Cash", f"Rs {cash_sales:.2f}"])
+    writer.writerow(["UPI", f"Rs {revenue_breakdown.get('UPI', 0.0):.2f}"])
+    writer.writerow(["Card", f"Rs {revenue_breakdown.get('Card', 0.0):.2f}"])
     writer.writerow(["Total Revenue (Bills)", f"Rs {total_revenue:.2f}"])
     writer.writerow([])
 
-    # 3. Overall Financial Performance
-    writer.writerow(["Overall Financial Performance"])
-    writer.writerow(["Total Sales Revenue", f"Rs {total_revenue:.2f}"])
-    writer.writerow(["Total Shop Expenses", f"-Rs {total_expenses:.2f}"])
-    writer.writerow(["Net Profit / Net Balance", f"Rs {net_profit:.2f}"])
-    writer.writerow([])
-
-    # 4. Cash Drawer Summary
+    # 3. Cash Drawer Summary
     writer.writerow(["Cash Flow & Drawer Summary"])
     writer.writerow(["Starting Float (Opening Balance)", f"Rs {opening_balance:.2f}"])
     writer.writerow(["Cash Sales from Bills", f"+Rs {cash_sales:.2f}"])
@@ -424,42 +379,158 @@ async def export_daily_report(request: Request, shopkeeper_id: str, start_date: 
     writer.writerow(["Net Cash Generated (Shop Earnings)", f"Rs {net_cash_generated:.2f}"])
     writer.writerow(["Cash Handover to Owner / Pickup", f"-Rs {total_collected:.2f}"])
     writer.writerow(["Expected Cash in Drawer", f"Rs {expected_drawer_cash:.2f}"])
-    writer.writerow([])
 
     if bottle_counts:
+        writer.writerow([])
         writer.writerow(["Bottle Counts"])
         for b_type, count in bottle_counts.items():
             if count > 0:
                 writer.writerow([b_type, count])
-        writer.writerow([])
-
-    # 5. Daily Expense Summary Table
-    writer.writerow(["Daily Expense Summary (Day-by-Day)"])
-    writer.writerow(["Date", "Day", "Transactions Count", "Daily Total Expense (Rs)", "Key Reasons"])
-    if daily_expense_summary:
-        for day in daily_expense_summary:
-            reasons_text = ", ".join(day["reasons"]) if day["reasons"] else "-"
-            writer.writerow([day["date"], day["day_name"], day["count"], f"Rs {day['total_amount']:.2f}", reasons_text])
-        writer.writerow(["Total Expenses", "", len(expense_txs), f"Rs {total_cash_out:.2f}", ""])
-    else:
-        writer.writerow(["No expenses recorded for this period", "", 0, "Rs 0.00", ""])
-    writer.writerow([])
-
-    # 6. Itemized Daily Expense Log
-    writer.writerow(["Itemized Daily Expense Log"])
-    writer.writerow(["Date", "Time", "Shop", "Description / Reason", "Amount (Rs)"])
-    if expense_transactions:
-        for exp in expense_transactions:
-            writer.writerow([exp["date"], exp["time"], exp["shop_name"], exp["reason"], f"Rs {exp['amount']:.2f}"])
-        writer.writerow(["Total Expenses", "", "", "", f"Rs {total_cash_out:.2f}"])
-    else:
-        writer.writerow(["No expenses recorded for this period", "", "", "", "Rs 0.00"])
 
     output.seek(0)
     
     clean_shop_name = "".join(c for c in shop_name if c.isalnum() or c in (' ', '_', '-')).strip().replace(' ', '_')
     headers = {
-        'Content-Disposition': f'attachment; filename="Sales_Expense_Report_{clean_shop_name}_{t_start.strftime("%Y-%m-%d")}_to_{t_end.strftime("%Y-%m-%d")}.csv"'
+        'Content-Disposition': f'attachment; filename="Sales_Report_{clean_shop_name}_{t_start.strftime("%Y-%m-%d")}_to_{t_end.strftime("%Y-%m-%d")}.csv"'
+    }
+    return StreamingResponse(iter([output.getvalue()]), media_type="text/csv", headers=headers)
+
+@router.get("/api/reports/expenses")
+async def get_expense_report(request: Request, shopkeeper_id: str, start_date: str, end_date: str, db: Session = Depends(get_db)):
+    user = get_current_user(request, db)
+    if not user or user.role not in ["Admin", "Manager", "Owner"]:
+        return JSONResponse(status_code=403, content={"detail": "Unauthorized"})
+
+    try:
+        t_start = datetime.strptime(start_date, '%Y-%m-%d').date()
+        t_end = datetime.strptime(end_date, '%Y-%m-%d').date()
+    except ValueError:
+        return JSONResponse(status_code=400, content={"detail": "Invalid date format. Use YYYY-MM-DD"})
+
+    dt_start = datetime.combine(t_start, time.min)
+    dt_end = datetime.combine(t_end, time.max)
+
+    is_all_shops = str(shopkeeper_id).lower() in ["all", "0", "none", ""]
+    target_id = None
+    shop_name = "All Shops (Consolidated)"
+
+    if not is_all_shops:
+        try:
+            target_id = int(shopkeeper_id)
+        except ValueError:
+            return JSONResponse(status_code=400, content={"detail": "Invalid shopkeeper_id"})
+        shop = db.query(User).filter(User.id == target_id).first()
+        shop_name = shop.username if shop else f"Shop #{target_id}"
+
+    tx_query = db.query(CashTransaction).options(
+        joinedload(CashTransaction.shopkeeper)
+    ).filter(
+        CashTransaction.transaction_type.in_(['OUT', 'EXPENSE']),
+        CashTransaction.timestamp >= dt_start,
+        CashTransaction.timestamp <= dt_end
+    )
+    if not is_all_shops:
+        tx_query = tx_query.filter(CashTransaction.shopkeeper_id == target_id)
+
+    expenses = tx_query.order_by(CashTransaction.timestamp.desc()).all()
+    total_expenses = sum(exp.amount for exp in expenses)
+
+    results = []
+    for exp in expenses:
+        sk_name = exp.shopkeeper.username if exp.shopkeeper else f"Shop #{exp.shopkeeper_id}"
+        results.append({
+            "id": exp.id,
+            "date": exp.timestamp.strftime("%Y-%m-%d"),
+            "formatted_date": format_ist_date(exp.timestamp),
+            "time": format_ist_time(exp.timestamp),
+            "datetime": format_ist_datetime(exp.timestamp),
+            "shop_name": sk_name,
+            "shopkeeper_id": exp.shopkeeper_id,
+            "reason": exp.description or "Shop Expense",
+            "amount": round(float(exp.amount), 2)
+        })
+
+    return {
+        "status": "success",
+        "shop_name": shop_name,
+        "total_expenses": round(float(total_expenses), 2),
+        "count": len(results),
+        "data": results
+    }
+
+@router.get("/api/reports/expenses/export")
+async def export_expense_report(request: Request, shopkeeper_id: str, start_date: str, end_date: str, db: Session = Depends(get_db)):
+    user = get_current_user(request, db)
+    if not user:
+        return JSONResponse(status_code=403, content={"detail": "Unauthorized"})
+
+    is_all_shops = str(shopkeeper_id).lower() in ["all", "0", "none", ""]
+    if user.role not in ["Admin", "Manager", "Owner"]:
+        if user.role in ["Shopkeeper", "Factory"]:
+            if is_all_shops or str(user.id) != str(shopkeeper_id):
+                return JSONResponse(status_code=403, content={"detail": "Unauthorized"})
+        else:
+            return JSONResponse(status_code=403, content={"detail": "Unauthorized"})
+
+    try:
+        t_start = datetime.strptime(start_date, '%Y-%m-%d').date()
+        t_end = datetime.strptime(end_date, '%Y-%m-%d').date()
+    except ValueError:
+        return JSONResponse(status_code=400, content={"detail": "Invalid date format. Use YYYY-MM-DD"})
+
+    dt_start = datetime.combine(t_start, time.min)
+    dt_end = datetime.combine(t_end, time.max)
+
+    target_id = None
+    shop_name = "All Shops (Consolidated)"
+    if not is_all_shops:
+        try:
+            target_id = int(shopkeeper_id)
+        except ValueError:
+            return JSONResponse(status_code=400, content={"detail": "Invalid shopkeeper_id"})
+        shop = db.query(User).filter(User.id == target_id).first()
+        shop_name = shop.username if shop else f"Shop #{target_id}"
+
+    tx_query = db.query(CashTransaction).options(
+        joinedload(CashTransaction.shopkeeper)
+    ).filter(
+        CashTransaction.transaction_type.in_(['OUT', 'EXPENSE']),
+        CashTransaction.timestamp >= dt_start,
+        CashTransaction.timestamp <= dt_end
+    )
+    if not is_all_shops:
+        tx_query = tx_query.filter(CashTransaction.shopkeeper_id == target_id)
+
+    expenses = tx_query.order_by(CashTransaction.timestamp.desc()).all()
+    total_expenses = sum(exp.amount for exp in expenses)
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["Daily Expense Report"])
+    writer.writerow(["Shop:", shop_name])
+    writer.writerow(["Date Range:", f"{t_start.strftime('%Y-%m-%d')} to {t_end.strftime('%Y-%m-%d')}"])
+    writer.writerow([])
+    writer.writerow(["Date", "Time", "Shop", "Reason / Description", "Amount (Rs)"])
+
+    if expenses:
+        for exp in expenses:
+            sk_name = exp.shopkeeper.username if exp.shopkeeper else f"Shop #{exp.shopkeeper_id}"
+            writer.writerow([
+                exp.timestamp.strftime("%Y-%m-%d"),
+                format_ist_time(exp.timestamp),
+                sk_name,
+                exp.description or "Shop Expense",
+                f"{exp.amount:.2f}"
+            ])
+        writer.writerow([])
+        writer.writerow(["Total Expenses", "", "", "", f"Rs {total_expenses:.2f}"])
+    else:
+        writer.writerow(["No expenses recorded for this period", "", "", "", "Rs 0.00"])
+
+    output.seek(0)
+    clean_shop_name = "".join(c for c in shop_name if c.isalnum() or c in (' ', '_', '-')).strip().replace(' ', '_')
+    headers = {
+        'Content-Disposition': f'attachment; filename="Expense_Report_{clean_shop_name}_{t_start.strftime("%Y-%m-%d")}_to_{t_end.strftime("%Y-%m-%d")}.csv"'
     }
     return StreamingResponse(iter([output.getvalue()]), media_type="text/csv", headers=headers)
 

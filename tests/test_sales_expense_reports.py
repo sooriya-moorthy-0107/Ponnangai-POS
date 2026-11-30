@@ -294,8 +294,59 @@ def test_report_with_expenses_and_zero_sales(setup_db):
         db.close()
 
 
-def test_csv_export_includes_daily_expense_log(setup_db):
-    """Verify CSV export includes Daily Expense Summary, Itemized Daily Log, and Overall Performance."""
+def test_sales_csv_export(setup_db):
+    """Verify daily sales report CSV export."""
+    db = SessionLocal()
+    sk1 = setup_db["sk1"]
+    now = get_ist_now()
+    today_str = now.strftime("%Y-%m-%d")
+
+    try:
+        resp = client.get(f"/api/reports/daily/export?shopkeeper_id={sk1.id}&start_date={today_str}&end_date={today_str}")
+        assert resp.status_code == 200
+        csv_text = resp.text
+        assert "Revenue Breakdown" in csv_text
+        assert "Cash Flow & Drawer Summary" in csv_text
+    finally:
+        db.close()
+
+
+def test_dedicated_expense_report_endpoint(setup_db):
+    """Verify dedicated GET /api/reports/expenses endpoint."""
+    db = SessionLocal()
+    sk1 = setup_db["sk1"]
+    now = get_ist_now()
+    today_str = now.strftime("%Y-%m-%d")
+
+    try:
+        exp = CashTransaction(
+            shopkeeper_id=sk1.id,
+            amount=65.0,
+            transaction_type="OUT",
+            description="Office stationery and pens",
+            timestamp=now
+        )
+        db.add(exp)
+        db.commit()
+
+        resp = client.get(f"/api/reports/expenses?shopkeeper_id={sk1.id}&start_date={today_str}&end_date={today_str}")
+        assert resp.status_code == 200
+        data = resp.json()
+
+        assert data["status"] == "success"
+        assert data["shop_name"] == sk1.username
+        assert data["total_expenses"] >= 65.0
+        assert data["count"] >= 1
+        found = next((x for x in data["data"] if x["id"] == exp.id), None)
+        assert found is not None
+        assert found["reason"] == "Office stationery and pens"
+        assert found["amount"] == 65.0
+    finally:
+        db.close()
+
+
+def test_dedicated_expense_csv_export(setup_db):
+    """Verify dedicated GET /api/reports/expenses/export CSV export."""
     db = SessionLocal()
     sk1 = setup_db["sk1"]
     now = get_ist_now()
@@ -312,17 +363,17 @@ def test_csv_export_includes_daily_expense_log(setup_db):
         db.add(exp)
         db.commit()
 
-        resp = client.get(f"/api/reports/daily/export?shopkeeper_id={sk1.id}&start_date={today_str}&end_date={today_str}")
+        resp = client.get(f"/api/reports/expenses/export?shopkeeper_id={sk1.id}&start_date={today_str}&end_date={today_str}")
         assert resp.status_code == 200
         csv_text = resp.text
 
-        # Verify sections in CSV
-        assert "Sales & Expense Report" in csv_text
-        assert "Overall Financial Performance" in csv_text
-        assert "Daily Expense Summary (Day-by-Day)" in csv_text
-        assert "Itemized Daily Expense Log" in csv_text
+        # Verify sections in Expense CSV
+        assert "Daily Expense Report" in csv_text
+        assert "Shop:" in csv_text
+        assert "Date Range:" in csv_text
         assert "Snacks for meeting" in csv_text
         assert "75.00" in csv_text
+        assert "Total Expenses" in csv_text
 
     finally:
         db.close()

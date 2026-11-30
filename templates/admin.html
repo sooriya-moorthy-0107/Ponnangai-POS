@@ -78,14 +78,9 @@
         <div
             style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--spacing); margin-top: var(--spacing);">
             <div class="card">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 2px solid var(--primary); padding-bottom: 8px;">
-                    <h2 style="font-size: 18px; margin: 0;">
-                        Today's Expenses (₹{{ "%.2f"|format(total_expenses) }})
-                    </h2>
-                    <button class="btn btn-secondary btn-small" onclick="quickViewExpenseReport('all', 'today')" style="font-size: 11px; padding: 2px 8px;">
-                        📊 Reports ↗
-                    </button>
-                </div>
+                <h2
+                    style="font-size: 18px; margin-bottom: 16px; border-bottom: 2px solid var(--primary); padding-bottom: 8px; display: inline-block;">
+                    Today's Expenses (₹{{ "%.2f"|format(total_expenses) }})</h2>
                 <ul style="list-style: none; padding: 0;">
                     {% for sp in shop_performance_today %}
                     <li style="padding: 8px 0; border-bottom: 1px solid #E2E8F0; display: flex; justify-content: space-between; cursor: pointer; transition: background 0.2s;"
@@ -188,47 +183,43 @@
         </div>
         <!-- Daily Sales Reports -->
         <div class="card" style="margin-top: var(--spacing);">
-            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--primary); padding-bottom: 8px; margin-bottom: 16px; flex-wrap: wrap; gap: 8px;">
-                <h2 style="font-size: 18px; margin: 0;">
-                    📊 Sales & Expense Reports
-                </h2>
-                <span style="font-size: 12px; color: #718096; font-weight: normal;">
-                    Comprehensive daily, weekly, and monthly sales, cash flow & expense analysis per shop
-                </span>
-            </div>
+            <h2
+                style="font-size: 18px; border-bottom: 2px solid var(--primary); padding-bottom: 8px; margin-bottom: 16px;">
+                Daily Sales & Packaging Reports
+            </h2>
 
             <div style="display: flex; gap: 16px; margin-bottom: 16px; align-items: flex-end; flex-wrap: wrap;">
-                <div style="display: flex; flex-direction: column; gap: 8px;">
-                    <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                <div>
+                    <div style="display: flex; gap: 8px; margin-bottom: 8px;">
                         <button id="btn-report-today" class="btn"
                             style="padding: 4px 12px; background: var(--primary); color: white;"
-                            onclick="setReportMode('today')">Daily (Today)</button>
-                        <button id="btn-report-week" class="btn btn-secondary" style="padding: 4px 12px;"
-                            onclick="setReportMode('week')">This Week</button>
-                        <button id="btn-report-month" class="btn btn-secondary" style="padding: 4px 12px;"
-                            onclick="setReportMode('month')">This Month</button>
+                            onclick="setReportMode('today')">Today</button>
                         <button id="btn-report-range" class="btn btn-secondary" style="padding: 4px 12px;"
                             onclick="setReportMode('range')">Date Range</button>
                     </div>
                     <div id="report-date-today-container">
                         <input type="date" id="report-date-today"
-                            style="padding: 8px; border: 1px solid #CBD5E0; border-radius: 4px;">
+                            style="padding: 8px; border: 1px solid #CBD5E0; border-radius: 4px; background: #EDF2F7;"
+                            readonly>
                     </div>
-                    <div id="report-date-range-container" style="display: none; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <div id="report-date-range-container" style="display: none; align-items: center; gap: 8px;">
                         <input type="date" id="report-start-date"
                             style="padding: 8px; border: 1px solid #CBD5E0; border-radius: 4px;">
                         <span style="color: #718096; font-size: 12px; font-weight: bold;">TO</span>
                         <input type="date" id="report-end-date"
                             style="padding: 8px; border: 1px solid #CBD5E0; border-radius: 4px;">
-                        <span id="report-period-label" style="font-size: 11px; color: #718096; font-weight: 600; margin-left: 4px;"></span>
                     </div>
                 </div>
                 <div>
-                    <label style="font-size: 12px; font-weight: 600; color: #4A5568; margin-bottom: 4px; display: block;">Select Shop</label>
+                    <label
+                        style="font-size: 12px; font-weight: 600; color: #4A5568; margin-bottom: 4px; display: block;">Select
+                        Shop</label>
                     <div style="display: flex; gap: 8px;">
-                        <select id="report-shop" style="padding: 8px; border: 1px solid #CBD5E0; border-radius: 4px; min-width: 220px;">
+                        <select id="report-shop"
+                            style="padding: 8px; border: 1px solid #CBD5E0; border-radius: 4px; min-width: 200px;">
                             <option value="">-- Select a Shop --</option>
-                            <option value="all" style="font-weight: bold; color: var(--primary);">🏢 All Shops (Consolidated)</option>
+                            <option value="all" style="font-weight: bold; color: var(--primary);">🏢 All Shops
+                                (Consolidated)</option>
                             {% for sk in shopkeepers %}
                             <option value="{{ sk.id }}">{{ sk.username }}</option>
                             {% endfor %}
@@ -236,101 +227,115 @@
                             <option value="{{ sk.id }}">{{ sk.username }} (Archived)</option>
                             {% endfor %}
                         </select>
-                        <button class="btn btn-secondary" onclick="openModal('shop-performance-modal')">Shop Performance</button>
+                        <button class="btn btn-secondary" onclick="openModal('shop-performance-modal')">Shop
+                            Performance</button>
                     </div>
                 </div>
-                <button id="btn-generate-report" class="btn" onclick="fetchDailyReport()">Generate Report</button>
+                <button class="btn" id="btn-generate-report" onclick="fetchDailyReport()">Generate Report</button>
             </div>
 
             <div id="report-results" style="display: none;">
-                <!-- KPI Financial Highlights -->
-                <div id="report-kpi-cards" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px;">
-                    <!-- Injected by JS: Total Revenue, Total Expenses, Net Profit/Balance -->
-                </div>
-
                 <div id="report-top-revenue"
-                    style="margin-bottom: 16px; font-size: 15px; font-weight: bold; color: var(--primary); padding: 12px; background: #EBF8FF; border: 1px solid #90CDF4; border-radius: 8px;">
+                    style="margin-bottom: 16px; font-size: 16px; font-weight: bold; color: var(--primary); padding: 12px; background: #EBF8FF; border: 1px solid #90CDF4; border-radius: 8px;">
                     <!-- Populated by JS -->
                 </div>
-
-                <!-- Product Sales Table -->
-                <div style="margin-bottom: 24px;">
-                    <h3 style="font-size: 15px; font-weight: bold; color: #2D3748; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
-                        <span>📦 Sales by Product & Packaging</span>
-                    </h3>
-                    <table class="admin-table" id="report-table">
-                        <thead>
-                            <tr style="background-color: #EDF2F7;">
-                                <!-- Handled by JS -->
-                            </tr>
-                        </thead>
-                        <tbody id="report-table-body">
-                        </tbody>
-                    </table>
-                    <div id="report-bottle-counts" style="margin-top: 12px; font-size: 14px; color: #4A5568;"></div>
-                </div>
-
-                <!-- Daily Expense Log & Breakdown Section -->
-                <div id="report-expense-section" style="margin-top: 24px; padding-top: 20px; border-top: 2px dashed #CBD5E0;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 8px;">
-                        <h3 style="font-size: 16px; font-weight: bold; color: #C53030; margin: 0; display: flex; align-items: center; gap: 8px;">
-                            <span>💸 Shop Expense Report & Daily Logs</span>
-                            <span id="expense-count-badge" style="font-size: 11px; font-weight: bold; background: #FED7D7; color: #9B2C2C; padding: 2px 8px; border-radius: 12px;"></span>
-                        </h3>
-                        <div id="expense-total-display" style="font-weight: bold; font-size: 16px; color: #C53030;"></div>
-                    </div>
-
-                    <!-- Daily Expense Summary (Day-by-Day Table) -->
-                    <div id="daily-expense-summary-container" style="margin-bottom: 20px; display: none;">
-                        <div style="font-size: 13px; font-weight: 600; color: #4A5568; margin-bottom: 6px;">
-                            📅 Daily Expense Log (Day-by-Day Totals)
-                        </div>
-                        <table class="admin-table" id="daily-expense-summary-table">
-                            <thead>
-                                <tr style="background-color: #FFF5F5;">
-                                    <th>Date</th>
-                                    <th>Day</th>
-                                    <th style="text-align: center;">Transactions</th>
-                                    <th>Summary of Reasons</th>
-                                    <th style="text-align: right;">Total Daily Expense (₹)</th>
-                                </tr>
-                            </thead>
-                            <tbody id="daily-expense-summary-tbody">
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <!-- Itemized Expense Log Table -->
-                    <div id="itemized-expense-container">
-                        <div style="font-size: 13px; font-weight: 600; color: #4A5568; margin-bottom: 6px;">
-                            📝 Itemized Expense Transactions Log
-                        </div>
-                        <table class="admin-table" id="itemized-expense-table">
-                            <thead>
-                                <tr style="background-color: #FFF5F5;">
-                                    <th>Date & Time</th>
-                                    <th>Shop</th>
-                                    <th>Reason / Description</th>
-                                    <th style="text-align: right;">Amount (₹)</th>
-                                </tr>
-                            </thead>
-                            <tbody id="itemized-expense-tbody">
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <div style="margin-top: 24px; text-align: right;">
-                    <button class="btn" style="background-color: #38A169; border-color: #38A169; font-weight: 600; padding: 10px 18px;"
-                        onclick="exportDailyReport()">
-                        📥 Export Full Report to Excel (CSV)
+                <table class="admin-table" id="report-table">
+                    <thead>
+                        <tr style="background-color: #EDF2F7;">
+                            <!-- Handled by JS -->
+                        </tr>
+                    </thead>
+                    <tbody id="report-table-body">
+                    </tbody>
+                </table>
+                <div id="report-bottle-counts" style="margin-top: 12px; font-size: 14px; color: #4A5568;"></div>
+                <div style="margin-top: 16px; text-align: right;">
+                    <button class="btn btn-secondary" id="btn-export-daily" onclick="exportDailyReport()">
+                        📥 Export to Excel (CSV)
                     </button>
                 </div>
             </div>
-            <div id="report-empty" style="display: none; text-align: center; color: #718096; padding: 32px; background: #F7FAFC; border-radius: 8px; border: 1px dashed #CBD5E0; margin-top: 16px;">
-                <div style="font-size: 24px; margin-bottom: 8px;">📂</div>
-                <div style="font-weight: 600; font-size: 15px; color: #4A5568;">No sales or expenses found</div>
-                <div style="font-size: 13px; color: #A0AEC0; margin-top: 4px;">There were no transactions recorded for the selected shop and date range.</div>
+            <div id="report-empty" style="display: none; text-align: center; color: #718096; padding: 24px;">
+                No sales found for the selected shop and date.
+            </div>
+        </div>
+
+        <!-- Daily Expense Reports -->
+        <div class="card" style="margin-top: var(--spacing);">
+            <h2
+                style="font-size: 18px; border-bottom: 2px solid var(--primary); padding-bottom: 8px; margin-bottom: 16px;">
+                Daily Expense Reports
+            </h2>
+
+            <div style="display: flex; gap: 16px; margin-bottom: 16px; align-items: flex-end; flex-wrap: wrap;">
+                <div>
+                    <div style="display: flex; gap: 8px; margin-bottom: 8px;">
+                        <button id="btn-expense-today" class="btn"
+                            style="padding: 4px 12px; background: var(--primary); color: white;"
+                            onclick="setExpenseReportMode('today')">Today</button>
+                        <button id="btn-expense-range" class="btn btn-secondary" style="padding: 4px 12px;"
+                            onclick="setExpenseReportMode('range')">Date Range</button>
+                    </div>
+                    <div id="expense-date-today-container">
+                        <input type="date" id="expense-date-today"
+                            style="padding: 8px; border: 1px solid #CBD5E0; border-radius: 4px; background: #EDF2F7;"
+                            readonly>
+                    </div>
+                    <div id="expense-date-range-container" style="display: none; align-items: center; gap: 8px;">
+                        <input type="date" id="expense-start-date"
+                            style="padding: 8px; border: 1px solid #CBD5E0; border-radius: 4px;">
+                        <span style="color: #718096; font-size: 12px; font-weight: bold;">TO</span>
+                        <input type="date" id="expense-end-date"
+                            style="padding: 8px; border: 1px solid #CBD5E0; border-radius: 4px;">
+                    </div>
+                </div>
+                <div>
+                    <label
+                        style="font-size: 12px; font-weight: 600; color: #4A5568; margin-bottom: 4px; display: block;">Select
+                        Shop</label>
+                    <div style="display: flex; gap: 8px;">
+                        <select id="expense-shop"
+                            style="padding: 8px; border: 1px solid #CBD5E0; border-radius: 4px; min-width: 200px;">
+                            <option value="">-- Select a Shop --</option>
+                            <option value="all" style="font-weight: bold; color: var(--primary);">🏢 All Shops
+                                (Consolidated)</option>
+                            {% for sk in shopkeepers %}
+                            <option value="{{ sk.id }}">{{ sk.username }}</option>
+                            {% endfor %}
+                            {% for sk in archived_shopkeepers %}
+                            <option value="{{ sk.id }}">{{ sk.username }} (Archived)</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <button class="btn" id="btn-generate-expense-report" onclick="fetchExpenseReport()">Generate Report</button>
+            </div>
+
+            <div id="expense-results" style="display: none;">
+                <div id="expense-top-summary"
+                    style="margin-bottom: 16px; font-size: 16px; font-weight: bold; color: #C53030; padding: 12px; background: #FFF5F5; border: 1px solid #FEB2B2; border-radius: 8px;">
+                    <!-- Populated by JS: Total Expenses: ₹... -->
+                </div>
+                <table class="admin-table" id="expense-table">
+                    <thead>
+                        <tr style="background-color: #EDF2F7;">
+                            <th>Date & Time</th>
+                            <th>Shop</th>
+                            <th>Reason / Description</th>
+                            <th style="text-align: right;">Amount (₹)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="expense-table-body">
+                    </tbody>
+                </table>
+                <div style="margin-top: 16px; text-align: right;">
+                    <button class="btn btn-secondary" id="btn-export-expense" onclick="exportExpenseReport()">
+                        📥 Export to Excel (CSV)
+                    </button>
+                </div>
+            </div>
+            <div id="expense-empty" style="display: none; text-align: center; color: #718096; padding: 24px;">
+                No expenses found for the selected shop and date.
             </div>
         </div>
 
@@ -776,11 +781,8 @@
             <div id="expense-list-container" style="margin-top: 16px; max-height: 400px; overflow-y: auto;">
                 Loading...
             </div>
-            <div style="margin-top: 16px; padding-top: 12px; border-top: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center;">
+            <div style="margin-top: 16px; padding-top: 12px; border-top: 1px solid #E2E8F0; text-align: right;">
                 <button class="btn btn-secondary btn-small" onclick="closeModal('shop-expenses-modal')">Close</button>
-                <button class="btn btn-small" id="expense-modal-view-report-btn" onclick="openReportForShopFromModal()">
-                    📊 View Full Sales & Expense Report ↗
-                </button>
             </div>
         </div>
     </div>
@@ -832,7 +834,7 @@
         </div>
     </div>
 
-    <script src="/static/js/admin_v2.js?v=10"></script>
+    <script src="/static/js/admin_v2.js?v=11"></script>
 </body>
 
 </html>
