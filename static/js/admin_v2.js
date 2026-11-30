@@ -208,11 +208,15 @@ function escapeHTML(str) {
                         // Top Revenue
                         if (data.revenue_breakdown) {
                             document.getElementById('report-top-revenue').innerHTML = `
-                                <div>Total Sales Revenue: <strong>₹${Number(data.total_revenue || 0).toFixed(2)}</strong></div>
-                                <div style="font-size: 13px; font-weight: normal; margin-top: 4px; color: #4A5568;">
-                                    Cash: <strong>₹${Number(data.revenue_breakdown.Cash || 0).toFixed(2)}</strong> | 
-                                    UPI: <strong>₹${Number(data.revenue_breakdown.UPI || 0).toFixed(2)}</strong> | 
-                                    Card: <strong>₹${Number(data.revenue_breakdown.Card || 0).toFixed(2)}</strong>
+                                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                                    <div style="font-weight: bold; font-size: 15px;">Total Sales Revenue: <strong style="color: var(--primary);">₹${Number(data.total_revenue || 0).toFixed(2)}</strong></div>
+                                    <div style="font-size: 13px; font-weight: normal; color: #4A5568; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+                                        <span>Cash: <strong>₹${Number(data.revenue_breakdown.Cash || 0).toFixed(2)}</strong></span>
+                                        <span style="color: #CBD5E0;">•</span>
+                                        <span>UPI: <strong>₹${Number(data.revenue_breakdown.UPI || 0).toFixed(2)}</strong></span>
+                                        <span style="color: #CBD5E0;">•</span>
+                                        <span>Card: <strong>₹${Number(data.revenue_breakdown.Card || 0).toFixed(2)}</strong></span>
+                                    </div>
                                 </div>
                             `;
                         }
@@ -244,16 +248,17 @@ function escapeHTML(str) {
 
                         // Bottle Counts
                         const bottleCountsDiv = document.getElementById('report-bottle-counts');
-                        let bcHtml = '<strong>Bottle Counts:</strong> ';
+                        let bcHtml = '<div style="margin-bottom: 4px;"><strong>Bottle Counts:</strong></div><div style="display: flex; flex-wrap: wrap; gap: 6px;">';
                         let hasBottles = false;
                         if (data.bottle_counts) {
                             for (const [type, count] of Object.entries(data.bottle_counts)) {
                                 if (count > 0) {
-                                    bcHtml += `<span style="margin-left: 8px; padding: 2px 8px; background: #CBD5E0; border-radius: 12px; font-size: 12px;">${escapeHTML(type)} = ${count}</span>`;
+                                    bcHtml += `<span style="padding: 2px 8px; background: #CBD5E0; border-radius: 12px; font-size: 12px;">${escapeHTML(type)} = ${count}</span>`;
                                     hasBottles = true;
                                 }
                             }
                         }
+                        bcHtml += '</div>';
                         bottleCountsDiv.innerHTML = hasBottles ? bcHtml : '';
                     }
                 } else {

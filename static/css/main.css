@@ -1039,3 +1039,156 @@ select:focus {
     min-width: 1024px;
     overflow-x: auto;
 }
+
+/* =========================================================
+   Responsive Report Styling & Mobile-Friendly Controls
+   ========================================================= */
+.report-controls {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 16px;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    width: 100%;
+}
+
+.report-control-group {
+    display: flex;
+    flex-direction: column;
+}
+
+.report-date-toggle-btns {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.report-date-range-container {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+}
+
+.report-date-range-container input[type="date"] {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+    margin-bottom: 0;
+}
+
+.report-shop-wrapper {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+}
+
+.report-shop-wrapper select {
+    flex: 1;
+    min-width: 160px;
+    width: 100%;
+    margin-bottom: 0;
+}
+
+/* Responsive Table Wrapper prevents page blowout */
+.table-responsive {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    margin-bottom: 16px;
+    border: 1px solid #E2E8F0;
+    border-radius: var(--border-radius);
+    background: #FFFFFF;
+}
+
+.table-responsive .admin-table {
+    min-width: 500px;
+    margin-bottom: 0;
+    width: 100%;
+}
+
+.table-responsive .admin-table th,
+.table-responsive .admin-table td {
+    white-space: nowrap;
+    padding: 10px 12px;
+}
+
+.table-responsive .admin-table td:first-child,
+.table-responsive .admin-table th:first-child {
+    white-space: normal;
+    min-width: 130px;
+}
+
+.report-export-container {
+    margin-top: 16px;
+    text-align: right;
+}
+
+/* Mobile Media Queries for Reports & General Page Containment */
+@media (max-width: 768px) {
+    body {
+        overflow-x: hidden;
+    }
+
+    .container {
+        padding: 10px;
+        width: 100%;
+        max-width: 100%;
+        overflow-x: hidden;
+    }
+
+    .card {
+        padding: 12px;
+        max-width: 100%;
+        overflow-x: hidden;
+    }
+
+    .report-controls {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+    }
+
+    .report-control-group {
+        width: 100% !important;
+        min-width: 0 !important;
+    }
+
+    .report-date-toggle-btns {
+        width: 100%;
+    }
+
+    .report-date-toggle-btns button {
+        flex: 1;
+        width: 100%;
+    }
+
+    .report-shop-wrapper {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .report-shop-wrapper select {
+        min-width: 0;
+        width: 100%;
+    }
+
+    .report-shop-wrapper button {
+        width: 100% !important;
+    }
+
+    .btn-generate-report {
+        width: 100% !important;
+        padding: 12px !important;
+    }
+
+    .btn-export-report {
+        width: 100% !important;
+        padding: 12px !important;
+    }
+
+    .report-export-container {
+        text-align: center !important;
+    }
+}
