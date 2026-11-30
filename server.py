@@ -11,11 +11,12 @@ if hasattr(time, "tzset"):
     except Exception:
         pass
 
-# Ensure local lib directory is in sys.path for Catalyst AppSail dependencies
+# Ensure local lib directory is in sys.path for Catalyst AppSail dependencies (Linux only)
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-for lib_cand in [os.path.join(BASE_DIR, "lib"), os.path.abspath("lib")]:
-    if os.path.isdir(lib_cand) and lib_cand not in sys.path:
-        sys.path.insert(0, lib_cand)
+if os.name != "nt":
+    for lib_cand in [os.path.join(BASE_DIR, "lib"), os.path.abspath("lib")]:
+        if os.path.isdir(lib_cand) and lib_cand not in sys.path:
+            sys.path.insert(0, lib_cand)
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("server")
