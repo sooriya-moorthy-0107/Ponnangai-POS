@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ user.role }} Dashboard - Ponnangai POS</title>
     <link rel="icon" type="image/png" href="/static/images/logo.png">
-    <link rel="stylesheet" href="/static/css/main.css">
+    <link rel="stylesheet" href="/static/css/main.css?v=3">
     <script src="/static/js/tab_session_guard.js?v=2"></script>
 
     <!-- SweetAlert2 (Local) -->
@@ -188,32 +188,35 @@
                 Daily Sales & Packaging Reports
             </h2>
 
-            <div style="display: flex; gap: 16px; margin-bottom: 16px; align-items: flex-end; flex-wrap: wrap;">
-                <div style="display: flex; flex-direction: column; gap: 8px;">
-                    <div style="display: flex; gap: 8px; align-items: center;">
+            <div class="report-controls">
+                <div class="report-control-group">
+                    <div class="report-date-toggle-btns">
                         <button id="btn-report-today" class="btn"
-                            style="padding: 4px 12px; background: var(--primary); color: white;"
+                            style="padding: 6px 14px; background: var(--primary); color: white;"
                             onclick="setReportMode('today')">Today</button>
-                        <button id="btn-report-range" class="btn btn-secondary" style="padding: 4px 12px;"
+                        <button id="btn-report-range" class="btn btn-secondary" style="padding: 6px 14px;"
                             onclick="setReportMode('range')">Date Range</button>
                     </div>
                     <div id="report-date-today-container">
                         <input type="date" id="report-date-today"
-                            style="padding: 8px; border: 1px solid #CBD5E0; border-radius: 4px; background: #EDF2F7;"
+                            style="padding: 8px 12px; border: 1px solid #CBD5E0; border-radius: 4px; background: #EDF2F7; width: 100%;"
                             readonly>
                     </div>
-                    <div id="report-date-range-container" style="display: none; align-items: center; gap: 8px;">
+                    <div id="report-date-range-container" class="report-date-range-container" style="display: none;">
                         <input type="date" id="report-start-date"
-                            style="padding: 8px; border: 1px solid #CBD5E0; border-radius: 4px;">
+                            style="padding: 8px 12px; border: 1px solid #CBD5E0; border-radius: 4px;">
                         <span style="color: #718096; font-size: 12px; font-weight: bold;">TO</span>
                         <input type="date" id="report-end-date"
-                            style="padding: 8px; border: 1px solid #CBD5E0; border-radius: 4px;">
+                            style="padding: 8px 12px; border: 1px solid #CBD5E0; border-radius: 4px;">
                     </div>
                 </div>
-                <div>
-                    <label style="font-size: 12px; font-weight: 600; color: #4A5568; margin-bottom: 4px; display: block;">Select Shop</label>
-                    <div style="display: flex; gap: 8px;">
-                        <select id="report-shop" style="padding: 8px; border: 1px solid #CBD5E0; border-radius: 4px; min-width: 200px;">
+                <div class="report-control-group" style="flex: 1; min-width: 200px;">
+                    <label
+                        style="font-size: 12px; font-weight: 600; color: #4A5568; margin-bottom: 4px; display: block;">Select
+                        Shop</label>
+                    <div class="report-shop-wrapper">
+                        <select id="report-shop"
+                            style="padding: 8px 12px; border: 1px solid #CBD5E0; border-radius: 4px;">
                             <option value="">-- Select a Shop --</option>
                             {% for sk in shopkeepers %}
                             <option value="{{ sk.id }}">{{ sk.username }}</option>
@@ -222,10 +225,11 @@
                             <option value="{{ sk.id }}">{{ sk.username }} (Archived)</option>
                             {% endfor %}
                         </select>
-                        <button class="btn btn-secondary" onclick="openModal('shop-performance-modal')">Shop Performance</button>
+                        <button class="btn btn-secondary btn-small" onclick="openModal('shop-performance-modal')" style="white-space: nowrap;">Shop
+                            Performance</button>
                     </div>
                 </div>
-                <button id="btn-generate-report" class="btn" onclick="fetchDailyReport()">Generate Report</button>
+                <button class="btn btn-generate-report" id="btn-generate-report" onclick="fetchDailyReport()" style="width: auto; padding: 10px 18px;">Generate Report</button>
             </div>
 
             <div id="report-results" style="display: none;">
@@ -233,25 +237,105 @@
                     style="margin-bottom: 16px; font-size: 16px; font-weight: bold; color: var(--primary); padding: 12px; background: #EBF8FF; border: 1px solid #90CDF4; border-radius: 8px;">
                     <!-- Populated by JS -->
                 </div>
-                <table class="admin-table" id="report-table">
-                    <thead>
-                        <tr style="background-color: #EDF2F7;">
-                            <!-- Handled by JS -->
-                        </tr>
-                    </thead>
-                    <tbody id="report-table-body">
-                    </tbody>
-                </table>
-                <div id="report-bottle-counts" style="margin-top: 16px; font-size: 14px; color: #4A5568;"></div>
-                <div style="margin-top: 16px; text-align: right;">
-                    <button class="btn" style="background-color: #38A169; border-color: #38A169;"
-                        onclick="exportDailyReport()">
+                <div class="table-responsive">
+                    <table class="admin-table" id="report-table">
+                        <thead>
+                            <tr style="background-color: #EDF2F7;">
+                                <!-- Handled by JS -->
+                            </tr>
+                        </thead>
+                        <tbody id="report-table-body">
+                        </tbody>
+                    </table>
+                </div>
+                <div id="report-bottle-counts" style="margin-top: 12px; font-size: 14px; color: #4A5568;"></div>
+                <div class="report-export-container">
+                    <button class="btn btn-secondary btn-export-report" id="btn-export-daily" onclick="exportDailyReport()" style="width: auto; padding: 10px 18px;">
                         📥 Export to Excel (CSV)
                     </button>
                 </div>
             </div>
             <div id="report-empty" style="display: none; text-align: center; color: #718096; padding: 24px;">
                 No sales found for the selected shop and date.
+            </div>
+        </div>
+
+        <!-- Daily Expense Reports -->
+        <div class="card" style="margin-top: var(--spacing);">
+            <h2
+                style="font-size: 18px; border-bottom: 2px solid var(--primary); padding-bottom: 8px; margin-bottom: 16px;">
+                Daily Expense Reports
+            </h2>
+
+            <div class="report-controls">
+                <div class="report-control-group">
+                    <div class="report-date-toggle-btns">
+                        <button id="btn-expense-today" class="btn"
+                            style="padding: 6px 14px; background: var(--primary); color: white;"
+                            onclick="setExpenseReportMode('today')">Today</button>
+                        <button id="btn-expense-range" class="btn btn-secondary" style="padding: 6px 14px;"
+                            onclick="setExpenseReportMode('range')">Date Range</button>
+                    </div>
+                    <div id="expense-date-today-container">
+                        <input type="date" id="expense-date-today"
+                            style="padding: 8px 12px; border: 1px solid #CBD5E0; border-radius: 4px; background: #EDF2F7; width: 100%;"
+                            readonly>
+                    </div>
+                    <div id="expense-date-range-container" class="report-date-range-container" style="display: none;">
+                        <input type="date" id="expense-start-date"
+                            style="padding: 8px 12px; border: 1px solid #CBD5E0; border-radius: 4px;">
+                        <span style="color: #718096; font-size: 12px; font-weight: bold;">TO</span>
+                        <input type="date" id="expense-end-date"
+                            style="padding: 8px 12px; border: 1px solid #CBD5E0; border-radius: 4px;">
+                    </div>
+                </div>
+                <div class="report-control-group" style="flex: 1; min-width: 200px;">
+                    <label
+                        style="font-size: 12px; font-weight: 600; color: #4A5568; margin-bottom: 4px; display: block;">Select
+                        Shop</label>
+                    <div class="report-shop-wrapper">
+                        <select id="expense-shop"
+                            style="padding: 8px 12px; border: 1px solid #CBD5E0; border-radius: 4px;">
+                            <option value="">-- Select a Shop --</option>
+                            {% for sk in shopkeepers %}
+                            <option value="{{ sk.id }}">{{ sk.username }}</option>
+                            {% endfor %}
+                            {% for sk in archived_shopkeepers %}
+                            <option value="{{ sk.id }}">{{ sk.username }} (Archived)</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <button class="btn btn-generate-report" id="btn-generate-expense-report" onclick="fetchExpenseReport()" style="width: auto; padding: 10px 18px;">Generate Report</button>
+            </div>
+
+            <div id="expense-results" style="display: none;">
+                <div id="expense-top-summary"
+                    style="margin-bottom: 16px; font-size: 16px; font-weight: bold; color: #C53030; padding: 12px; background: #FFF5F5; border: 1px solid #FEB2B2; border-radius: 8px;">
+                    <!-- Populated by JS: Total Expenses: ₹... -->
+                </div>
+                <div class="table-responsive">
+                    <table class="admin-table" id="expense-table">
+                        <thead>
+                            <tr style="background-color: #EDF2F7;">
+                                <th>Date & Time</th>
+                                <th>Shop</th>
+                                <th>Reason / Description</th>
+                                <th style="text-align: right;">Amount (₹)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="expense-table-body">
+                        </tbody>
+                    </table>
+                </div>
+                <div class="report-export-container">
+                    <button class="btn btn-secondary btn-export-report" id="btn-export-expense" onclick="exportExpenseReport()" style="width: auto; padding: 10px 18px;">
+                        📥 Export to Excel (CSV)
+                    </button>
+                </div>
+            </div>
+            <div id="expense-empty" style="display: none; text-align: center; color: #718096; padding: 24px;">
+                No expenses found for the selected shop and date.
             </div>
         </div>
 
@@ -697,6 +781,9 @@
             <div id="expense-list-container" style="margin-top: 16px; max-height: 400px; overflow-y: auto;">
                 Loading...
             </div>
+            <div style="margin-top: 16px; padding-top: 12px; border-top: 1px solid #E2E8F0; text-align: right;">
+                <button class="btn btn-secondary btn-small" onclick="closeModal('shop-expenses-modal')">Close</button>
+            </div>
         </div>
     </div>
 
@@ -747,7 +834,7 @@
         </div>
     </div>
 
-    <script src="/static/js/admin_v2.js?v=9"></script>
+    <script src="/static/js/admin_v2.js?v=12"></script>
 </body>
 
 </html>

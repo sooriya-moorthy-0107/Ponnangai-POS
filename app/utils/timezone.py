@@ -52,3 +52,11 @@ def format_ist_datetime(dt: datetime | None, fmt: str = "%Y-%m-%d %I:%M %p") -> 
         return ""
     return dt.strftime(fmt)
 
+
+def format_ist_date(dt: datetime | None, fmt: str = "%d %b %Y") -> str:
+    """Formats date in IST (e.g. 30 Nov 2026)."""
+    if not dt:
+        return ""
+    return dt.strftime(fmt)
+
+

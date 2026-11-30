@@ -17,9 +17,11 @@ if hasattr(time, "tzset"):
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
-for lib_cand in [os.path.join(BASE_DIR, "lib"), os.path.abspath("lib")]:
-    if os.path.isdir(lib_cand) and lib_cand not in sys.path:
-        sys.path.insert(0, lib_cand)
+# Only load local lib directory on Linux / container deployments (AppSail)
+if sys.platform != "win32":
+    for lib_cand in [os.path.join(BASE_DIR, "lib"), os.path.abspath("lib")]:
+        if os.path.isdir(lib_cand) and lib_cand not in sys.path:
+            sys.path.insert(0, lib_cand)
 try:
     if os.getcwd() != BASE_DIR:
         os.chdir(BASE_DIR)

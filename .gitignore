@@ -49,6 +49,7 @@ photos_backup/
 photos_backup/**
 docs/
 docs/**
+test/
 
 # IDE / Editor configuration
 .vscode/
