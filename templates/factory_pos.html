@@ -224,8 +224,9 @@
                                 Type</label>
                             <select id="cash-type"
                                 style="width: 100%; padding: 8px; border: 1px solid #CBD5E0; border-radius: 4px;">
-                                <option value="IN">Money IN (Added Change/Cash)</option>
-                                <option value="OUT">Money OUT (Expense/Withdrawn)</option>
+                                <option value="OUT">Shop Expense (Tea, Supplies, etc.)</option>
+                                <option value="COLLECTION">Cash Handover to Owner / Pickup</option>
+                                <option value="IN">Money IN (Extra Cash Added)</option>
                             </select>
                         </div>
 
@@ -233,7 +234,7 @@
                             <label
                                 style="display: block; font-size: 13px; font-weight: 600; color: #4A5568; margin-bottom: 4px;">Description
                                 / Reason</label>
-                            <input type="text" id="cash-desc" placeholder="e.g. Bought tea, Added 10rs change"
+                            <input type="text" id="cash-desc" placeholder="e.g. Bought tea, Store repairs, Owner Prashanth took"
                                 style="width: 100%; padding: 8px; border: 1px solid #CBD5E0; border-radius: 4px;">
                         </div>
 
@@ -252,13 +253,17 @@
                                 <div style="font-size: 28px; font-weight: 800; color: #2B6CB0;" id="cash-balance">₹0.00
                                 </div>
                             </div>
-                            <div style="text-align: right; font-size: 13px; color: #4A5568;">
-                                <div style="margin-bottom: 4px;">Cash Sales Today: <span id="cash-sales"
+                            <div style="text-align: right; font-size: 12px; color: #4A5568;">
+                                <div style="margin-bottom: 3px;">Opening Balance: <span id="cash-opening"
+                                        style="font-weight: bold; color: #4A5568;">₹0.00</span></div>
+                                <div style="margin-bottom: 3px;">Cash Sales Today: <span id="cash-sales"
                                         style="font-weight: bold; color: #38A169;">₹0.00</span></div>
-                                <div style="margin-bottom: 4px;">Money IN: <span id="cash-in"
-                                        style="font-weight: bold; color: #319795;">+₹0.00</span></div>
-                                <div>Money OUT: <span id="cash-out"
+                                <div style="margin-bottom: 3px;">Expenses: <span id="cash-out"
                                         style="font-weight: bold; color: #E53E3E;">-₹0.00</span></div>
+                                <div style="margin-bottom: 3px;">Handover to Owner: <span id="cash-collection"
+                                        style="font-weight: bold; color: #DD6B20;">-₹0.00</span></div>
+                                <div>Other Money IN: <span id="cash-in"
+                                        style="font-weight: bold; color: #319795;">+₹0.00</span></div>
                             </div>
                         </div>
 

@@ -159,13 +159,38 @@ function escapeHTML(str) {
                                 </div>
                             `;
 
-                            const netCash = data.revenue_breakdown.Cash + data.total_cash_in - data.total_cash_out;
-                            const breakDownHtml = `
-                                <tr style="background-color: #F7FAFC;"><td colspan="4" style="text-align: right; color: #4A5568;">Cash:</td><td style="text-align: right;">₹${data.revenue_breakdown.Cash.toFixed(2)}</td></tr>
-                                <tr style="background-color: #F7FAFC;"><td colspan="4" style="text-align: right; color: #4A5568;">UPI:</td><td style="text-align: right;">₹${data.revenue_breakdown.UPI.toFixed(2)}</td></tr>
-                                <tr style="background-color: #F7FAFC;"><td colspan="4" style="text-align: right; color: #4A5568;">Card:</td><td style="text-align: right;">₹${data.revenue_breakdown.Card.toFixed(2)}</td></tr>
-                                <tr style="background-color: #FFF5F5;"><td colspan="4" style="text-align: right; color: #C53030;">Money OUT (Expenses):</td><td style="text-align: right; color: #C53030;">-₹${data.total_cash_out.toFixed(2)}</td></tr>
-                                <tr style="background-color: #F0FFF4;"><td colspan="4" style="text-align: right; font-weight: bold; color: #2F855A;">Total After Expense (Cash in Drawer):</td><td style="text-align: right; font-weight: bold; color: #2F855A;">₹${netCash.toFixed(2)}</td></tr>
+                            const cashSales = data.revenue_breakdown.Cash || 0;
+                            const openingBal = data.opening_balance || 0;
+                            const totalExp = data.total_cash_out || 0;
+                            const totalColl = data.total_collected || 0;
+                            const otherIn = data.total_cash_in || 0;
+                            const netGen = (typeof data.net_cash_generated !== 'undefined') ? data.net_cash_generated : (cashSales + otherIn - totalExp);
+                            const drawerCash = (typeof data.expected_drawer_cash !== 'undefined') ? data.expected_drawer_cash : (openingBal + netGen - totalColl);
+
+                            let breakDownHtml = `
+                                <tr style="background-color: #F7FAFC;"><td colspan="4" style="text-align: right; color: #4A5568;">Cash Sales:</td><td style="text-align: right;">₹${cashSales.toFixed(2)}</td></tr>
+                                <tr style="background-color: #F7FAFC;"><td colspan="4" style="text-align: right; color: #4A5568;">UPI Sales:</td><td style="text-align: right;">₹${data.revenue_breakdown.UPI.toFixed(2)}</td></tr>
+                                <tr style="background-color: #F7FAFC;"><td colspan="4" style="text-align: right; color: #4A5568;">Card Sales:</td><td style="text-align: right;">₹${data.revenue_breakdown.Card.toFixed(2)}</td></tr>
+                                <tr style="background-color: #FFF5F5;"><td colspan="4" style="text-align: right; color: #C53030;">Shop Expenses:</td><td style="text-align: right; color: #C53030;">-₹${totalExp.toFixed(2)}</td></tr>
+                            `;
+                            if (otherIn > 0) {
+                                breakDownHtml += `<tr style="background-color: #F7FAFC;"><td colspan="4" style="text-align: right; color: #319795;">Other Money IN:</td><td style="text-align: right; color: #319795;">+₹${otherIn.toFixed(2)}</td></tr>`;
+                            }
+                            breakDownHtml += `
+                                <tr style="background-color: #EBF8FF;"><td colspan="4" style="text-align: right; font-weight: bold; color: #2B6CB0;">Net Cash Generated (Earnings):</td><td style="text-align: right; font-weight: bold; color: #2B6CB0;">₹${netGen.toFixed(2)}</td></tr>
+                            `;
+                            if (totalColl > 0) {
+                                breakDownHtml += `
+                                    <tr style="background-color: #FFFAF0;"><td colspan="4" style="text-align: right; font-weight: 600; color: #DD6B20;">Cash Handover to Owner / Pickup:</td><td style="text-align: right; font-weight: 600; color: #DD6B20;">-₹${totalColl.toFixed(2)}</td></tr>
+                                `;
+                            }
+                            if (openingBal > 0) {
+                                breakDownHtml += `
+                                    <tr style="background-color: #F7FAFC;"><td colspan="4" style="text-align: right; color: #718096;">Starting Float (Opening Balance):</td><td style="text-align: right; color: #718096;">+₹${openingBal.toFixed(2)}</td></tr>
+                                `;
+                            }
+                            breakDownHtml += `
+                                <tr style="background-color: #F0FFF4;"><td colspan="4" style="text-align: right; font-weight: bold; color: #2F855A; font-size: 15px;">Expected Cash in Drawer:</td><td style="text-align: right; font-weight: bold; color: #2F855A; font-size: 15px;">₹${drawerCash.toFixed(2)}</td></tr>
                             `;
                             tbody.insertAdjacentHTML('beforeend', breakDownHtml);
                         }

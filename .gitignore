@@ -45,6 +45,8 @@ photos_backup/**
 pgdata/
 pgdata/**
 .playwright-mcp/
+photos_backup/
+photos_backup/**
 docs/
 docs/**
 
