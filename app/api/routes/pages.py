@@ -178,19 +178,7 @@ async def admin_page(request: Request, db: Session = Depends(get_db)):
         User.role != "Factory"
     ).all()
     
-    # Shop performance for active shopkeepers (All-time and Today) fetched via 3 aggregated queries instead of N+1 loops
-    all_time_rows = (
-        db.query(
-            Bill.cashier_id,
-            func.count(Bill.id).label("sales"),
-            func.coalesce(func.sum(Bill.final_amount), 0.0).label("revenue")
-        )
-        .filter(Bill.is_cancelled == False)
-        .group_by(Bill.cashier_id)
-        .all()
-    )
-    all_time_map = {row.cashier_id: {"sales": row.sales, "revenue": float(row.revenue)} for row in all_time_rows}
-
+    # Shop performance for active shopkeepers (Today) fetched via 2 aggregated queries instead of N+1 loops
     today_rows = (
         db.query(
             Bill.cashier_id,
@@ -214,17 +202,10 @@ async def admin_page(request: Request, db: Session = Depends(get_db)):
     )
     today_exp_map = {row.shopkeeper_id: float(row.expenses) for row in today_exp_rows}
 
-    shop_performance = []
     shop_performance_today = []
     for sk in shopkeepers:
-        at = all_time_map.get(sk.id, {"sales": 0, "revenue": 0.0})
         td = today_map.get(sk.id, {"sales": 0, "revenue": 0.0})
         exp = today_exp_map.get(sk.id, 0.0)
-        shop_performance.append({
-            "shopkeeper": sk,
-            "sales": at["sales"],
-            "revenue": at["revenue"]
-        })
         shop_performance_today.append({
             "shopkeeper": sk,
             "sales": td["sales"],
@@ -244,7 +225,6 @@ async def admin_page(request: Request, db: Session = Depends(get_db)):
         "total_sales": total_sales,
         "total_expenses": total_expenses,
         "low_stock_alerts": low_stock_alerts,
-        "shop_performance": shop_performance,
         "shop_performance_today": shop_performance_today,
         "archived_shopkeepers": archived_shopkeepers,
         "storage_url": SUPABASE_STORAGE_URL

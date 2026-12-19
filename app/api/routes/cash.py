@@ -71,6 +71,15 @@ async def get_cash_transactions(request: Request, shopkeeper_id: int = None, db:
         Bill.timestamp <= today_end
     ).scalar() or 0.0
     
+    # Get today's UPI sales in IST range (display only; not part of drawer cash balance)
+    upi_sales = db.query(func.sum(Bill.final_amount)).filter(
+        Bill.cashier_id == target_shopkeeper_id,
+        Bill.payment_mode == "UPI",
+        Bill.is_cancelled == False,
+        Bill.timestamp >= today_start,
+        Bill.timestamp <= today_end
+    ).scalar() or 0.0
+    
     opening_balance = sum([t.amount for t in transactions if t.transaction_type == "OPENING"])
     total_in = sum([t.amount for t in transactions if t.transaction_type == "IN"])
     total_out = sum([t.amount for t in transactions if t.transaction_type in ["OUT", "EXPENSE"]])
@@ -103,6 +112,7 @@ async def get_cash_transactions(request: Request, shopkeeper_id: int = None, db:
         "balance": current_cash_balance,
         "opening_balance": opening_balance,
         "cash_sales": cash_sales,
+        "upi_sales": upi_sales,
         "total_in": total_in,
         "total_out": total_out,
         "total_collection": total_collection

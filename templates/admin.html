@@ -225,8 +225,6 @@
                             <option value="{{ sk.id }}">{{ sk.username }} (Archived)</option>
                             {% endfor %}
                         </select>
-                        <button class="btn btn-secondary btn-small" onclick="openModal('shop-performance-modal')" style="white-space: nowrap;">Shop
-                            Performance</button>
                     </div>
                 </div>
                 <button class="btn btn-generate-report" id="btn-generate-report" onclick="fetchDailyReport()" style="width: auto; padding: 10px 18px;">Generate Report</button>
@@ -634,6 +632,10 @@
                         style="font-weight: bold; font-size: 16px; color: var(--primary);">₹0.00</div>
                 </div>
             </div>
+            <div id="analytics-revenue-split" style="display: none; background: var(--bg-color); border: 1px solid #E2E8F0; border-radius: 8px; padding: 10px 12px; margin-bottom: 16px;">
+                <div style="font-size: 11px; font-weight: 700; color: #718096; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 6px;">Revenue Split-up</div>
+                <div id="analytics-revenue-split-body" style="display: flex; flex-wrap: wrap; gap: 12px;"></div>
+            </div>
             <table class="admin-table">
                 <thead>
                     <tr>
@@ -787,54 +789,7 @@
         </div>
     </div>
 
-    <!-- Shop Performance All-Time Modal -->
-    <div id="shop-performance-modal" class="modal-overlay">
-        <div class="card" style="max-width: 500px; width: 100%; background: white; padding: 24px; max-height: 80vh; overflow-y: auto;">
-            <div class="modal-header" style="padding: 0 0 16px 0; border-bottom: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center; background: none;">
-                <h2>Shop Performance (All Time)</h2>
-                <button class="close-btn-red" onclick="closeModal('shop-performance-modal')">×</button>
-            </div>
-            <ul style="list-style: none; padding: 0; margin-top: 16px;">
-                {% for sp in shop_performance %}
-                <li style="padding: 16px; border: 1px solid #E2E8F0; border-radius: 8px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
-                    <div>
-                        <div style="font-weight: 600; font-size: 16px; margin-bottom: 4px;">{{ sp.shopkeeper.username }}</div>
-                        <div style="font-size: 13px; color: #718096;">{{ sp.sales }} Sales Total</div>
-                    </div>
-                    <div style="text-align: right;">
-                        <div style="color: #38A169; font-weight: 700; font-size: 16px; margin-bottom: 8px;">₹{{ "%.2f"|format(sp.revenue) }}</div>
-                        <button class="btn btn-secondary btn-small" 
-                            onclick="viewShopAnalytics('{{sp.shopkeeper.id }}'); closeModal('shop-performance-modal');" 
-                            style="font-size: 12px; padding: 4px 8px;">View Analytics</button>
-                    </div>
-                </li>
-                {% endfor %}
-            </ul>
-            {% if archived_shopkeepers %}
-            <div style="margin-top: 16px; border-top: 1px dashed #CBD5E0; padding-top: 12px;">
-                <h3 style="font-size: 13px; margin-bottom: 8px; color: #718096; text-transform: uppercase; letter-spacing: 0.5px;">Archived Shops (History)</h3>
-                <ul style="list-style: none; padding: 0;">
-                    {% for sk in archived_shopkeepers %}
-                    <li style="padding: 6px 0; border-bottom: 1px solid #EDF2F7; display: flex; justify-content: space-between; align-items: center; cursor: pointer; transition: background 0.2s; font-size: 13px;"
-                        onclick="viewShopAnalytics('{{sk.id }}'); closeModal('shop-performance-modal');"  onmouseover="this.style.backgroundColor='#EDF2F7'"
-                        onmouseout="this.style.backgroundColor='transparent'">
-                        <span style="color: #718096; max-width: 70%; word-break: break-word;"><strong>{{ sk.username }}</strong></span>
-                        <div style="display: flex; gap: 4px;">
-                            <span class="btn btn-secondary btn-small" style="padding: 2px 6px; font-size: 11px;">Analyze</span>
-                            {% if user.role == 'Admin' %}
-                            <button class="btn btn-destructive btn-small" style="padding: 2px 6px; font-size: 11px;"
-                                onclick="event.stopPropagation(); hardDeleteUser('{{ sk.id }}', '{{ sk.username }}')">Delete</button>
-                            {% endif %}
-                        </div>
-                    </li>
-                    {% endfor %}
-                </ul>
-            </div>
-            {% endif %}
-        </div>
-    </div>
-
-    <script src="/static/js/admin_v2.js?v=13"></script>
+    <script src="/static/js/admin_v2.js?v=14"></script>
 </body>
 
 </html>

@@ -914,6 +914,13 @@ function escapeHTML(str) {
                     document.getElementById('analytics-total-sales').innerText = `${data.total_sales} Bills`;
                     document.getElementById('analytics-total-revenue').innerText = `₹${data.total_revenue.toFixed(2)}`;
 
+                    const splitWrap = document.getElementById('analytics-revenue-split');
+                    const splitBody = document.getElementById('analytics-revenue-split-body');
+                    if (splitWrap && splitBody) {
+                        splitBody.innerHTML = '';
+                        splitWrap.style.display = 'none';
+                    }
+
                     const tbody = document.getElementById('analytics-breakdown-body');
                     tbody.innerHTML = '';
                     if (data.breakdown.length === 0) {
@@ -947,6 +954,37 @@ function escapeHTML(str) {
                     document.getElementById('analytics-shop-name').innerText = `${data.shop_name} - Analytics`;
                     document.getElementById('analytics-total-sales').innerText = `${data.total_sales} Bills`;
                     document.getElementById('analytics-total-revenue').innerText = `₹${data.total_revenue.toFixed(2)}`;
+
+                    const splitWrap = document.getElementById('analytics-revenue-split');
+                    const splitBody = document.getElementById('analytics-revenue-split-body');
+                    if (splitWrap && splitBody) {
+                        splitBody.innerHTML = '';
+                        if (data.revenue_breakdown && typeof data.revenue_breakdown === 'object') {
+                            const rb = data.revenue_breakdown;
+                            const orderedKeys = ['Cash', 'UPI'];
+                            Object.keys(rb).forEach(k => {
+                                if (!orderedKeys.includes(k) && Number(rb[k]) > 0) {
+                                    orderedKeys.push(k);
+                                }
+                            });
+                            const modeColors = { Cash: '#38A169', UPI: '#2B6CB0' };
+                            orderedKeys.forEach(mode => {
+                                const val = Number(rb[mode] || 0);
+                                if (mode === 'Cash' || mode === 'UPI' || val > 0) {
+                                    const color = modeColors[mode] || '#4A5568';
+                                    splitBody.innerHTML += `
+                                        <div style="flex: 1; min-width: 90px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 6px; padding: 6px 10px; text-align: center;">
+                                            <div style="font-size: 11px; color: #718096;">${escapeHTML(mode)}</div>
+                                            <div style="font-size: 14px; font-weight: 700; color: ${color};">₹${val.toFixed(2)}</div>
+                                        </div>
+                                    `;
+                                }
+                            });
+                            splitWrap.style.display = 'block';
+                        } else {
+                            splitWrap.style.display = 'none';
+                        }
+                    }
 
                     const tbody = document.getElementById('analytics-breakdown-body');
                     tbody.innerHTML = '';
