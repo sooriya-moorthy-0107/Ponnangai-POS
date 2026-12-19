@@ -17,6 +17,10 @@ env/
 *.db
 *.sqlite3
 photos/
+pgdata/
+
+# Vendored Linux packages (pip installs matching container Python version)
+lib/
 
 # IDE / Editor configuration
 .vscode/
