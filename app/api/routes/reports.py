@@ -590,6 +590,25 @@ async def get_shop_analytics_today(request: Request, shop_id: int, db: Session =
         Bill.timestamp >= today_start,
         Bill.timestamp <= today_end
     ).scalar() or 0.0
+
+    mode_rows = db.query(
+        Bill.payment_mode,
+        func.sum(Bill.final_amount).label("amount")
+    ).filter(
+        Bill.cashier_id == shop_id,
+        Bill.is_cancelled == False,
+        Bill.timestamp >= today_start,
+        Bill.timestamp <= today_end
+    ).group_by(Bill.payment_mode).all()
+
+    revenue_breakdown = {"Cash": 0.0, "UPI": 0.0}
+    for mode, amt in mode_rows:
+        key = mode or "Cash"
+        val = round(float(amt or 0.0), 2)
+        if key in revenue_breakdown:
+            revenue_breakdown[key] = round(revenue_breakdown[key] + val, 2)
+        elif val > 0:
+            revenue_breakdown[key] = val
     
     items_query = db.query(
         Product.name,
@@ -612,6 +631,7 @@ async def get_shop_analytics_today(request: Request, shop_id: int, db: Session =
         "shop_name": target_shop.username + " (Today)",
         "total_sales": total_sales,
         "total_revenue": total_revenue,
+        "revenue_breakdown": revenue_breakdown,
         "breakdown": breakdown
     }
 

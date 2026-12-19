@@ -1299,6 +1299,7 @@ async function fetchCashData() {
             if (document.getElementById('cash-balance')) document.getElementById('cash-balance').textContent = `₹${data.balance.toFixed(2)}`;
             if (document.getElementById('cash-opening')) document.getElementById('cash-opening').textContent = `₹${(data.opening_balance || 0).toFixed(2)}`;
             if (document.getElementById('cash-sales')) document.getElementById('cash-sales').textContent = `₹${data.cash_sales.toFixed(2)}`;
+            if (document.getElementById('cash-upi-sales')) document.getElementById('cash-upi-sales').textContent = `₹${(data.upi_sales || 0).toFixed(2)}`;
             if (document.getElementById('cash-out')) document.getElementById('cash-out').textContent = `-₹${data.total_out.toFixed(2)}`;
             if (document.getElementById('cash-collection')) document.getElementById('cash-collection').textContent = `-₹${(data.total_collection || 0).toFixed(2)}`;
             if (document.getElementById('cash-in')) document.getElementById('cash-in').textContent = `+₹${data.total_in.toFixed(2)}`;
