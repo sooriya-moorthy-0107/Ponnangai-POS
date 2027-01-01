@@ -8,8 +8,10 @@ from typing import List, Optional
 import os, csv, io, uuid, secrets
 
 from app.models.database import get_db
-from app.models.domain import User, Product, ShopInventory, Bill, BillItem, CashTransaction
+from app.models.domain import User, Product, ShopInventory, Bill, BillItem, CashTransaction, StockUpdateLog
 from app.utils.helpers import get_product_sort_key, clean_csv_val, parse_csv_int, read_bounded_upload, MAX_CSV_SIZE
+from app.utils.stock_logger import log_stock_update, make_stock_change
+from app.utils.timezone import format_ist_datetime
 from app.core.config import SECRET_KEY
 from app.core.security import pwd_context
 from app.api.dependencies import get_current_user
@@ -30,18 +32,36 @@ async def update_inventory(request: Request, data: dict, db: Session = Depends(g
     if product_id is None or new_stock is None or shopkeeper_id is None:
         return JSONResponse(status_code=400, content={"detail": "Missing id, stock, or shopkeeper_id"})
         
+    new_stock_int = int(new_stock)
     shop_inv = db.query(ShopInventory).filter(
         ShopInventory.shopkeeper_id == shopkeeper_id,
         ShopInventory.product_id == product_id
     ).first()
     
+    old_stock = 0
     if not shop_inv:
         # Create it if it doesn't exist
-        shop_inv = ShopInventory(shopkeeper_id=shopkeeper_id, product_id=product_id, stock=int(new_stock))
+        shop_inv = ShopInventory(shopkeeper_id=shopkeeper_id, product_id=product_id, stock=new_stock_int)
         db.add(shop_inv)
     else:
-        shop_inv.stock = int(new_stock)
+        old_stock = int(shop_inv.stock or 0)
+        shop_inv.stock = new_stock_int
         
+    if old_stock != new_stock_int:
+        product = db.query(Product).filter(Product.id == product_id).first()
+        log_stock_update(
+            db=db,
+            shopkeeper_id=int(shopkeeper_id),
+            updated_by=user,
+            source="manual_update",
+            changes=[make_stock_change(
+                product_id=int(product_id),
+                product_name=product.name if product else f"Product #{product_id}",
+                old_stock=old_stock,
+                new_stock=new_stock_int,
+            )],
+        )
+
     db.commit()
     return {"status": "success", "detail": "Stock updated successfully"}
 
@@ -152,6 +172,7 @@ async def bulk_upload_inventory(request: Request, shopkeeper_id: int = Form(...)
     reader = csv.DictReader(io.StringIO(decoded), delimiter=delimiter)
     
     updated_count = 0
+    logged_changes = []
     for row in reader:
         # Standardize keys by lowercasing and stripping special chars
         norm_row = {}
@@ -222,12 +243,79 @@ async def bulk_upload_inventory(request: Request, shopkeeper_id: int = Form(...)
                         ShopInventory.product_id == product.id
                     ).first()
                     if not inv:
-                        inv = ShopInventory(shopkeeper_id=shopkeeper_id, product_id=product.id, stock=nstock)
+                        old_stock = 0
+                        new_stock_val = nstock
+                        inv = ShopInventory(shopkeeper_id=shopkeeper_id, product_id=product.id, stock=new_stock_val)
                         db.add(inv)
                     else:
+                        old_stock = int(inv.stock or 0)
                         inv.stock += nstock
+                        new_stock_val = int(inv.stock)
+                    logged_changes.append(make_stock_change(
+                        product_id=product.id,
+                        product_name=product.name,
+                        old_stock=old_stock,
+                        new_stock=new_stock_val,
+                    ))
                     updated_count += 1
                     
+    if logged_changes:
+        log_stock_update(
+            db=db,
+            shopkeeper_id=int(shopkeeper_id),
+            updated_by=user,
+            source="bulk_upload",
+            changes=logged_changes,
+        )
+
     db.commit()
     return {"status": "success", "detail": f"Successfully updated {updated_count} items."}
+
+@router.get("/api/inventory/logs")
+async def get_stock_update_logs(
+    request: Request,
+    shopkeeper_id: Optional[int] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    limit: int = 50,
+    db: Session = Depends(get_db),
+):
+    user = get_current_user(request, db)
+    if not user or user.role not in ["Admin", "Manager", "Owner"]:
+        return JSONResponse(status_code=403, content={"detail": "Unauthorized"})
+
+    safe_limit = max(1, min(limit, 200))
+    query = db.query(StockUpdateLog)
+
+    if shopkeeper_id is not None:
+        query = query.filter(StockUpdateLog.shopkeeper_id == shopkeeper_id)
+
+    if start_date and end_date:
+        try:
+            start_dt = datetime.combine(datetime.strptime(start_date, "%Y-%m-%d").date(), time.min)
+            end_dt = datetime.combine(datetime.strptime(end_date, "%Y-%m-%d").date(), time.max)
+            query = query.filter(StockUpdateLog.timestamp >= start_dt, StockUpdateLog.timestamp <= end_dt)
+        except ValueError:
+            return JSONResponse(status_code=400, content={"detail": "Invalid date format. Use YYYY-MM-DD."})
+
+    logs = query.order_by(StockUpdateLog.timestamp.desc(), StockUpdateLog.id.desc()).limit(safe_limit).all()
+
+    return {
+        "status": "success",
+        "logs": [
+            {
+                "id": entry.id,
+                "shopkeeper_id": entry.shopkeeper_id,
+                "shopkeeper_name": entry.shopkeeper_name,
+                "updated_by_id": entry.updated_by_id,
+                "updated_by_name": entry.updated_by_name,
+                "updated_by_role": entry.updated_by_role,
+                "source": entry.source,
+                "item_count": entry.item_count,
+                "changes": entry.changes or [],
+                "timestamp": format_ist_datetime(entry.timestamp),
+            }
+            for entry in logs
+        ],
+    }
 

@@ -113,15 +113,21 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 # Photo Handler: Serves local files if present; otherwise redirects to Supabase Cloud Storage
 @app.get("/photos/{filename:path}")
 async def get_photo(filename: str):
+    base, ext = os.path.splitext(filename)
+    candidates = [filename]
+    if ext.lower() in (".png", ".jpg", ".jpeg"):
+        candidates.insert(0, f"{base}.webp")
+
     # 1. Local disk file check (for local development or Docker)
-    local_path = os.path.join("photos", filename)
-    if os.path.isfile(local_path):
-        return FileResponse(local_path, headers={"Cache-Control": "public, max-age=604800, immutable"})
-    
-    # 2. Check in photos/wobg/
-    wobg_path = os.path.join("photos", "wobg", filename)
-    if os.path.isfile(wobg_path):
-        return FileResponse(wobg_path, headers={"Cache-Control": "public, max-age=604800, immutable"})
+    for cand in candidates:
+        local_path = os.path.join("photos", cand)
+        if os.path.isfile(local_path):
+            return FileResponse(local_path, headers={"Cache-Control": "public, max-age=604800, immutable"})
+
+        # 2. Check in photos/wobg/
+        wobg_path = os.path.join("photos", "wobg", cand)
+        if os.path.isfile(wobg_path):
+            return FileResponse(wobg_path, headers={"Cache-Control": "public, max-age=604800, immutable"})
 
     # 3. Supabase Cloud Storage Public Bucket
     if SUPABASE_STORAGE_URL:

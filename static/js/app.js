@@ -1695,3 +1695,60 @@ function confirmAddToCart() {
         if (addBtn) addBtn.disabled = false;
     }
 }
+
+// === POS Product Search ===
+function filterPosProducts() {
+    const input = document.getElementById('pos-product-search');
+    const clearBtn = document.getElementById('pos-search-clear-btn');
+    const noResultsEl = document.getElementById('pos-no-search-results');
+    if (!input) return;
+
+    const rawQuery = input.value.trim();
+    const terms = rawQuery.toLowerCase().split(/\s+/).filter(Boolean);
+
+    if (clearBtn) {
+        clearBtn.style.display = rawQuery.length > 0 ? 'flex' : 'none';
+    }
+
+    const cards = document.querySelectorAll('#pos-view .product-grid .product-card');
+    let visibleCount = 0;
+
+    cards.forEach(card => {
+        const nameEl = card.querySelector('.product-name');
+        const haystack = (
+            card.dataset.productName ||
+            card.dataset.name ||
+            (nameEl ? nameEl.textContent : '')
+        ).toLowerCase();
+
+        const matches = terms.length === 0 || terms.every(term => haystack.includes(term));
+        card.style.display = matches ? '' : 'none';
+        if (matches) visibleCount++;
+    });
+
+    if (noResultsEl) {
+        if (cards.length > 0 && visibleCount === 0 && terms.length > 0) {
+            noResultsEl.textContent = `No products match "${rawQuery}".`;
+            noResultsEl.style.display = 'block';
+        } else {
+            noResultsEl.style.display = 'none';
+        }
+    }
+}
+
+function clearPosSearch() {
+    const input = document.getElementById('pos-product-search');
+    if (!input) return;
+    input.value = '';
+    filterPosProducts();
+    input.focus();
+}
+
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+        const input = document.getElementById('pos-product-search');
+        if (input && document.activeElement === input && input.value.length > 0) {
+            clearPosSearch();
+        }
+    }
+});
