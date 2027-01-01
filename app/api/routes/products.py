@@ -11,9 +11,10 @@ from app.models.database import get_db
 from app.models.domain import User, Product, ShopInventory, Bill, BillItem, CashTransaction
 from app.utils.helpers import (
     get_product_sort_key, clean_csv_val, parse_csv_int,
-    read_bounded_upload, validate_image_bytes, MAX_IMAGE_SIZE, MAX_CSV_SIZE, ALLOWED_IMAGE_EXTENSIONS
+    read_bounded_upload, validate_image_bytes, save_optimized_webp, MAX_IMAGE_SIZE, MAX_CSV_SIZE, ALLOWED_IMAGE_EXTENSIONS
 )
 from app.utils.photo_mapper import auto_map_product_photo
+from app.utils.stock_logger import log_stock_update, make_stock_change
 from app.core.config import SECRET_KEY
 from app.core.security import pwd_context
 from app.api.dependencies import get_current_user
@@ -46,11 +47,25 @@ async def edit_product_info(request: Request, product_id: int, name: str = Form(
             ShopInventory.product_id == product_id,
             ShopInventory.shopkeeper_id == shopkeeper_id
         ).first()
+        old_stock = int(shop_inv.stock or 0) if shop_inv else 0
         if shop_inv:
             shop_inv.stock = stock
         else:
             new_inv = ShopInventory(shopkeeper_id=shopkeeper_id, product_id=product_id, stock=stock)
             db.add(new_inv)
+        if old_stock != int(stock):
+            log_stock_update(
+                db=db,
+                shopkeeper_id=int(shopkeeper_id),
+                updated_by=user,
+                source="product_edit",
+                changes=[make_stock_change(
+                    product_id=product.id,
+                    product_name=product.name,
+                    old_stock=old_stock,
+                    new_stock=int(stock),
+                )],
+            )
     
     new_filename = None
     if file and hasattr(file, "filename") and file.filename:
@@ -66,11 +81,9 @@ async def edit_product_info(request: Request, product_id: int, name: str = Form(
         if not validate_image_bytes(content):
             return JSONResponse(status_code=400, content={"detail": "Invalid image content. File header does not match a valid image."})
 
-        new_filename = f"product_{product_id}_{uuid.uuid4().hex}{ext}"
+        new_filename = f"product_{product_id}_{uuid.uuid4().hex}.webp"
         file_path = os.path.join("photos", new_filename)
-        
-        with open(file_path, "wb") as f:
-            f.write(content)
+        save_optimized_webp(content, file_path)
             
         db.query(Product).filter(
             func.lower(func.trim(Product.name)) == product.name.lower().strip()
@@ -120,7 +133,21 @@ async def add_product(request: Request, data: dict, db: Session = Depends(get_db
     db.refresh(new_product)
     
     # Initialize stock for the specific shopkeeper
-    db.add(ShopInventory(shopkeeper_id=int(shopkeeper_id), product_id=new_product.id, stock=int(stock)))
+    initial_stock = int(stock)
+    db.add(ShopInventory(shopkeeper_id=int(shopkeeper_id), product_id=new_product.id, stock=initial_stock))
+    if initial_stock != 0:
+        log_stock_update(
+            db=db,
+            shopkeeper_id=int(shopkeeper_id),
+            updated_by=user,
+            source="product_add",
+            changes=[make_stock_change(
+                product_id=new_product.id,
+                product_name=new_product.name,
+                old_stock=0,
+                new_stock=initial_stock,
+            )],
+        )
     db.commit()
     
     return {"status": "success", "detail": "Product added to shop successfully"}
@@ -188,6 +215,7 @@ async def bulk_upload_products(request: Request, shopkeeper_id: int = Form(...),
     
     added_count = 0
     updated_count = 0
+    logged_changes = []
     
     for row in reader:
         # Standardize keys by lowercasing and stripping special chars
@@ -275,7 +303,13 @@ async def bulk_upload_products(request: Request, shopkeeper_id: int = Form(...),
                     existing.is_deleted = False
                     existing.product_type = p_type
                     existing.unit = p_unit
-                    existing.image_filename = auto_map_product_photo(p_name, image_val)
+                    # Preserve existing linked photo unless CSV explicitly specifies one or current photo is empty
+                    if image_val and image_val.strip():
+                        mapped = auto_map_product_photo(p_name, image_val)
+                        if mapped:
+                            existing.image_filename = mapped
+                    elif not existing.image_filename:
+                        existing.image_filename = auto_map_product_photo(p_name, image_val)
                     db.commit()
                     
                     # Update or create ShopInventory record
@@ -284,10 +318,21 @@ async def bulk_upload_products(request: Request, shopkeeper_id: int = Form(...),
                         ShopInventory.product_id == existing.id
                     ).first()
                     if not inv:
-                        inv = ShopInventory(shopkeeper_id=shopkeeper_id, product_id=existing.id, stock=p_stock)
+                        old_stock = 0
+                        new_stock_val = p_stock
+                        inv = ShopInventory(shopkeeper_id=shopkeeper_id, product_id=existing.id, stock=new_stock_val)
                         db.add(inv)
                     else:
+                        old_stock = int(inv.stock or 0)
                         inv.stock += p_stock
+                        new_stock_val = int(inv.stock)
+                    if old_stock != new_stock_val:
+                        logged_changes.append(make_stock_change(
+                            product_id=existing.id,
+                            product_name=existing.name,
+                            old_stock=old_stock,
+                            new_stock=new_stock_val,
+                        ))
                     db.commit()
                     updated_count += 1
                 else:
@@ -309,10 +354,27 @@ async def bulk_upload_products(request: Request, shopkeeper_id: int = Form(...),
                     
                     # Add stock to shop inventory
                     db.add(ShopInventory(shopkeeper_id=shopkeeper_id, product_id=new_product.id, stock=p_stock))
+                    if p_stock != 0:
+                        logged_changes.append(make_stock_change(
+                            product_id=new_product.id,
+                            product_name=new_product.name,
+                            old_stock=0,
+                            new_stock=p_stock,
+                        ))
                     db.commit()
                     added_count += 1
             except (ValueError, TypeError):
                 continue
+
+    if logged_changes:
+        log_stock_update(
+            db=db,
+            shopkeeper_id=int(shopkeeper_id),
+            updated_by=user,
+            source="product_bulk_upload",
+            changes=logged_changes,
+        )
+        db.commit()
                 
     return {"status": "success", "detail": f"Successfully processed CSV: added {added_count} products and updated {updated_count} products."}
 
@@ -334,9 +396,30 @@ async def delete_product(request: Request, data: dict, db: Session = Depends(get
     if not product:
         return JSONResponse(status_code=404, content={"detail": "Product not found"})
         
-    # Soft delete: set is_deleted = True and set stock = 0
+    # Soft delete: set is_deleted = True and set stock = 0 (log affected shops)
     product.is_deleted = True
-    db.query(ShopInventory).filter(ShopInventory.product_id == product_id).update({ShopInventory.stock: 0})
+    affected_invs = db.query(ShopInventory).filter(ShopInventory.product_id == product_id).all()
+    changes_by_shop = {}
+    for inv in affected_invs:
+        old_stock = int(inv.stock or 0)
+        if old_stock != 0 and inv.shopkeeper_id is not None:
+            changes_by_shop.setdefault(int(inv.shopkeeper_id), []).append(
+                make_stock_change(
+                    product_id=product.id,
+                    product_name=product.name,
+                    old_stock=old_stock,
+                    new_stock=0,
+                )
+            )
+        inv.stock = 0
+    for sid, shop_changes in changes_by_shop.items():
+        log_stock_update(
+            db=db,
+            shopkeeper_id=sid,
+            updated_by=user,
+            source="product_delete",
+            changes=shop_changes,
+        )
     db.commit()
     
     return {"status": "success", "detail": f"Product '{product.name}' deleted successfully"}
@@ -369,12 +452,10 @@ async def upload_product_image(request: Request, product_id: int, db: Session = 
     if not validate_image_bytes(content):
         return JSONResponse(status_code=400, content={"detail": "Invalid image content. File header does not match a valid image."})
 
-    # Generate clean filename based on product ID
-    new_filename = f"product_{product_id}_{uuid.uuid4().hex}{ext}"
+    # Generate clean filename based on product ID and save as optimized WebP
+    new_filename = f"product_{product_id}_{uuid.uuid4().hex}.webp"
     file_path = os.path.join("photos", new_filename)
-    
-    with open(file_path, "wb") as f:
-        f.write(content)
+    save_optimized_webp(content, file_path)
         
     # Update DB for this product and all products with the exact same name
     db.query(Product).filter(

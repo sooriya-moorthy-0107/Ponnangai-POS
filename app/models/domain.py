@@ -1,5 +1,5 @@
 from datetime import datetime, date, time
-from sqlalchemy import Column, Integer, String, Float, DateTime, ForeignKey, Boolean
+from sqlalchemy import Column, Integer, String, Float, DateTime, ForeignKey, Boolean, JSON
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
@@ -86,3 +86,19 @@ class Trash(Base):
     record_id = Column(Integer, nullable=True)
     deleted_data = Column(JSONB, nullable=False)
     deleted_at = Column(DateTime, default=get_ist_now)
+
+class StockUpdateLog(Base):
+    __tablename__ = "stock_update_logs"
+    id = Column(Integer, primary_key=True, index=True)
+    shopkeeper_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    shopkeeper_name = Column(String, nullable=True)
+    updated_by_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    updated_by_name = Column(String, nullable=False)
+    updated_by_role = Column(String, nullable=False)  # Admin, Manager, Owner
+    source = Column(String(32), nullable=False, index=True)  # manual_update, bulk_upload, product_add, product_edit, product_bulk_upload, product_delete
+    item_count = Column(Integer, nullable=False, default=0)
+    changes = Column(JSON, nullable=False)  # [{product_id, product_name, old_stock, new_stock, delta}, ...]
+    timestamp = Column(DateTime, default=get_ist_now, index=True)
+
+    shopkeeper = relationship("User", foreign_keys=[shopkeeper_id])
+    updated_by = relationship("User", foreign_keys=[updated_by_id])

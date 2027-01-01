@@ -81,3 +81,17 @@ async def read_bounded_upload(file, max_bytes: int) -> bytes:
             raise ValueError(f"File exceeds maximum allowed size of {max_bytes // (1024 * 1024)}MB")
         chunks.append(chunk)
     return b"".join(chunks)
+
+def save_optimized_webp(content: bytes, dest_path: str, max_size: tuple[int, int] = (600, 600), quality: int = 80) -> None:
+    """Converts uploaded image bytes into a resized, compressed WebP saved at dest_path."""
+    import io
+    from PIL import Image, ImageOps
+
+    with Image.open(io.BytesIO(content)) as im:
+        im = ImageOps.exif_transpose(im)
+        if im.mode in ("P", "LA"):
+            im = im.convert("RGBA")
+        elif im.mode not in ("RGB", "RGBA"):
+            im = im.convert("RGBA")
+        im.thumbnail(max_size, Image.Resampling.LANCZOS)
+        im.save(dest_path, "WEBP", quality=quality, method=6)

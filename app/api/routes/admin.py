@@ -105,7 +105,7 @@ async def fix_all_photos(request: Request, db: Session = Depends(get_db)):
         
     # Step 1: Re-link any existing product_ID images
     for file in files_on_disk:
-        match = re.match(r'^product_(\d+)(?:_.*)?\.(?:png|jpg|jpeg|gif)$', file, re.IGNORECASE)
+        match = re.match(r'^product_(\d+)(?:_.*)?\.(?:png|jpg|jpeg|gif|webp)$', file, re.IGNORECASE)
         if match:
             product_id = int(match.group(1))
             product = db.query(Product).filter(Product.id == product_id).first()
@@ -132,43 +132,43 @@ async def map_all_wobg_photos(request: Request, db: Session = Depends(get_db)):
         return JSONResponse(status_code=403, content={"detail": "Unauthorized. Only Admin can run photo mapping."})
 
     mapping = {
-        "Mop base": "o_Mop_base.png",
-        "Mat": "o_Mat.png",
-        "Toilet brush double side": "o_Toiletbrush.png",
-        "Napthelene balls pkt": "o_Napthelene balls.png",
-        "Green Scrubber": "o_Greenscrubber.png",
-        "Steel Scrubber": "o_Steelscrubber.png",
-        "Bleaching powder": "o_Bleaching.png",
-        "Ant chalk": "o_Antchalk.png",
-        "Soft broom": "o_Softbroom.png",
-        "Tissue pkt": "o_Tissuepacket.png",
-        "Box Room Spray": "o_RoomSpray_box.png",
-        "Bathing Soap": "o_Bathsoap.png",
-        "Sambrani pcs": "o_sambrani_pcs.png",
-        "Eytex Zipper": "o_eyetex_zipper.png",
-        "Eytex Cake": "o_eyetex_zipper.png",
-        "Soapoil": "o_Rat_poison.png",
-        "Multi purpose": "o_multicake.png",
-        "Peethambari": "o_Sambrani.png",
-        "Odonil zipper": "o_odonil_zipper.png",
-        "Checked cloth": "o_checked_cloth.png",
-        "Odonil cake": "o_odonil_Airfreshner.png",
-        "Dustbin cover small": "o_Garbage_cover_Small.png",
-        "Dustbin cover medium": "o_Garbage_cover_Medium.png",
-        "Dustbin cover large": "o_Garbage_cover_Large.png",
-        "Dustbin cover Extra large": "o_Garbage_cover_Extra_large.png",
-        "Silver polish": "o_Silvershine.png",
-        "Mini scent": "o_MiniScent.png",
-        "Dish wash soap": "o_Dishsoap.png",
-        "Multi cake": "o_multicake.png",
-        "Sambrani Box": "o_Sambrani.png",
-        "Agarbatthi": "o_oodubathi1.png",
-        "Sink cleaner drainex powder": "o_Drain_cleaner.png",
-        "Mop stick": "o_MopStick.png",
-        "Sambrani pkt": "o_Sambrani.png",
-        "Naphthalene balls pkt": "o_Napthelene balls.png",
-        "Multi Loose": "o_multicake.png",
-        "Soap oil Loose": "o_Rat_poison.png"
+        "Mop base": "o_Mop_base.webp",
+        "Mat": "o_Mat.webp",
+        "Toilet brush double side": "o_Toiletbrush.webp",
+        "Napthelene balls pkt": "o_Napthelene balls.webp",
+        "Green Scrubber": "o_Greenscrubber.webp",
+        "Steel Scrubber": "o_Steelscrubber.webp",
+        "Bleaching powder": "o_Bleaching.webp",
+        "Ant chalk": "o_Antchalk.webp",
+        "Soft broom": "o_Softbroom.webp",
+        "Tissue pkt": "o_Tissuepacket.webp",
+        "Box Room Spray": "o_RoomSpray_box.webp",
+        "Bathing Soap": "o_Bathsoap.webp",
+        "Sambrani pcs": "o_sambrani_pcs.webp",
+        "Eytex Zipper": "o_eyetex_zipper.webp",
+        "Eytex Cake": "o_eyetex_zipper.webp",
+        "Soapoil": "o_Rat_poison.webp",
+        "Multi purpose": "o_multicake.webp",
+        "Peethambari": "o_Sambrani.webp",
+        "Odonil zipper": "o_odonil_zipper.webp",
+        "Checked cloth": "o_checked_cloth.webp",
+        "Odonil cake": "o_odonil_Airfreshner.webp",
+        "Dustbin cover small": "o_Garbage_cover_Small.webp",
+        "Dustbin cover medium": "o_Garbage_cover_Medium.webp",
+        "Dustbin cover large": "o_Garbage_cover_Large.webp",
+        "Dustbin cover Extra large": "o_Garbage_cover_Extra_large.webp",
+        "Silver polish": "o_Silvershine.webp",
+        "Mini scent": "o_MiniScent.webp",
+        "Dish wash soap": "o_Dishsoap.webp",
+        "Multi cake": "o_multicake.webp",
+        "Sambrani Box": "o_Sambrani.webp",
+        "Agarbatthi": "o_oodubathi1.webp",
+        "Sink cleaner drainex powder": "o_Drain_cleaner.webp",
+        "Mop stick": "o_MopStick.webp",
+        "Sambrani pkt": "o_Sambrani.webp",
+        "Naphthalene balls pkt": "o_Napthelene balls.webp",
+        "Multi Loose": "o_multicake.webp",
+        "Soap oil Loose": "o_Rat_poison.webp"
     }
 
     group_map = {
@@ -227,31 +227,31 @@ async def map_all_wobg_photos(request: Request, db: Session = Depends(get_db)):
             
             # Exceptional hardcodes
             if group_name == 'floorwash' and prefix == '5L_':
-                filename = '5L_Floorcleaner_yellow.png'
+                filename = '5L_Floorcleaner_yellow.webp'
             elif group_name == 'glass cleaner' and prefix == 'WOS_':
-                filename = 'S_Glasscleaner.png'
+                filename = 'S_Glasscleaner.webp'
             elif group_name == 'handwash' and prefix == 'WOS_':
-                filename = 'S_Handwash_pink.png'
+                filename = 'S_Handwash_pink.webp'
             elif group_name == 'phenoyl compound' and prefix == 'WOS_':
-                filename = '5L_Phenyol_Compund.png'
+                filename = '5L_Phenyol_Compund.webp'
             elif group_name == 'phenoyl compound' and prefix == 'S_':
-                filename = '5L_Phenyol_Compund.png'
+                filename = '5L_Phenyol_Compund.webp'
             elif group_name == 'phenoyl compound' and prefix == '5L_':
-                filename = '5L_Phenyol_Compund.png'
+                filename = '5L_Phenyol_Compund.webp'
             elif group_name == 'phenoyl' and prefix == 'WOS_':
-                filename = 'C_Phenyol.png'
+                filename = 'C_Phenyol.webp'
             elif group_name == 'tiles cleaner' and prefix == 'WOS_':
-                filename = 'C_Tilescleaner.png'
+                filename = 'C_Tilescleaner.webp'
             else:
-                filename = f'{prefix}{mapped_group}.png'
+                filename = f'{prefix}{mapped_group}.webp'
 
             if filename not in files and files:
-                if prefix == 'WOS_' and f'C_{mapped_group}.png' in files:
-                    filename = f'C_{mapped_group}.png'
-                elif prefix == 'WOS_' and f'S_{mapped_group}.png' in files:
-                    filename = f'S_{mapped_group}.png'
-                elif prefix == 'S_' and f'C_{mapped_group}.png' in files:
-                    filename = f'C_{mapped_group}.png'
+                if prefix == 'WOS_' and f'C_{mapped_group}.webp' in files:
+                    filename = f'C_{mapped_group}.webp'
+                elif prefix == 'WOS_' and f'S_{mapped_group}.webp' in files:
+                    filename = f'S_{mapped_group}.webp'
+                elif prefix == 'S_' and f'C_{mapped_group}.webp' in files:
+                    filename = f'C_{mapped_group}.webp'
                 
             product.image_filename = filename
             mapped += 1
